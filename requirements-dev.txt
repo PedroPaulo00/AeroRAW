@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest==9.2.0
+# Somente para testes (LittleCMS valida os perfis ICC). Proibido no pipeline: reduz RGB16 para 8 bits.
+pillow==13.0.0
+# Empacotamento (packaging/aeroraw.spec). Só no desenvolvimento; não vai para o executável.
+pyinstaller==6.22.3

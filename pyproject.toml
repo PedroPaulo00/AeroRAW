@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aeroraw"
+version = "1.0.0"
+description = "Conversor offline de Canon CR2 para PNG RGB 16 bits por canal, com foco em fidelidade."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+authors = [{ name = "Pedro Paulo de Lima" }]
+# Versões validadas na Etapa 1 (ver DECISIONS.md). Fixadas em requirements.txt.
+dependencies = [
+    "rawpy==0.28.0",                  # MIT; LibRaw 0.22.2 (LGPL-2.1/CDDL) em DLL separada
+    "numpy==2.5.5",                   # BSD-3
+    "opencv-python-headless==5.1.0.95", # Apache-2.0; usado SÓ para decodificação independente (libpng)
+    "PySide6-Essentials==6.12.1",     # LGPL-3.0 (ligação dinâmica)
+    "psutil==7.2.2",                  # BSD-3; medição de memória e RAM livre
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",                  # MIT
+    "pillow==13.0.0",                 # MIT-CMU; SOMENTE em testes (LittleCMS para validar ICC). Nunca no pipeline.
+]
+
+[project.gui-scripts]
+aeroraw = "aeroraw.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+aeroraw = ["resources/icc/*.icc", "resources/icc/*.md", "resources/logo/*.png",
+           "ui/imagens_qss/*.svg"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+markers = [
+    "corpus: testes que exigem os CR2 reais de tests/corpus (baixe com tools/baixar_corpus.py)",
+    "lento: testes demorados (arquivos de 50 MP)",
+    "regressao: SHA-256 dos pixels de cada CR2 do acervo contra tests/regressao/referencias.json",
+]

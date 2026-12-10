@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+# Nenhum CR2 é versionado: o acervo de testes é grande (baixe com tools/baixar_corpus.py) e as fotos
+# do usuário são pessoais, com dados da câmera
+*.CR2
+*.cr2
+tests/corpus_usuario/
+# Kit visual usado só como referência: tem fontes comerciais (Frutiger), sem licença para redistribuir
+aero-ui-kit/
+# Saídas de teste/benchmark
+*.partial
+saida_testes/

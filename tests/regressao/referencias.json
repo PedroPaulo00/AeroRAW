@@ -1,0 +1,80 @@
+{
+  "versao_formato": 1,
+  "gerado_em": "2026-12-07T21:59:06-03:00",
+  "opcoes": "Modo Fidelidade Máxima (OpcoesRevelacao padrão)",
+  "ambiente": {
+    "AeroRAW Converter": "0.1.0.dev0",
+    "rawpy": "0.28.0",
+    "LibRaw": "0.22.2",
+    "NumPy": "2.5.5",
+    "Python": "3.12.10"
+  },
+  "arquivos": {
+    "EOS_2000D.CR2": {
+      "sha256_cr2": "84015493df96c877c0387071a627d6940187d75695b0598694901ac0ff83876a",
+      "sha256_pixels": "82af52e55efb590f8fb312beb580bdac1cff14e2e6b5dcfe321aa74cc5fcfab7",
+      "largura": 6000,
+      "altura": 4000
+    },
+    "EOS_350D__IMG_1707.CR2": {
+      "sha256_cr2": "8cbb84e04d93b005fe082da9c954122a612b5281af00aa088d767850f343fd38",
+      "sha256_pixels": "17dd2552038ba0b547d1d129a244e7cd3474f2969eebaeea813a27e1311d39e7",
+      "largura": 3456,
+      "altura": 2304
+    },
+    "EOS_5D_Mark_III__5G4A9394.CR2": {
+      "sha256_cr2": "ec069b178b9383d80c72f8cdc1b79bd54ca451e7c20793b109d8ad73bef6bdf6",
+      "sha256_pixels": "8ecc8d8ca1c36ce1b93806d5fedde57e125a056049686cf82094cb56a020cd05",
+      "largura": 5760,
+      "altura": 3840
+    },
+    "EOS_5D_Mark_III__5G4A9395.CR2": {
+      "sha256_cr2": "bca87871cd91523e0ff4450a51a1a677de9241c3110b213b99198b9ed3751f66",
+      "sha256_pixels": "e4ac2a7dbdf7f465841632c5dfe939819431820d39a6b169aa92f8afb271db27",
+      "largura": 3960,
+      "altura": 2640
+    },
+    "EOS_5D_Mark_III__5G4A9396.CR2": {
+      "sha256_cr2": "a79065e78a6c5bdbc8726e786ade02d54a7d496cc3cb4504d804c924a3d999da",
+      "sha256_pixels": "f895d1a1ac2a6d7c177091ffd324ebffeace2f350ba9c9c23988d547e818f476",
+      "largura": 2880,
+      "altura": 1920
+    },
+    "EOS_5D_Mark_IV__B13A0729.CR2": {
+      "sha256_cr2": "85bfec149261ffbae90797e45caae5e204e1e61ac62b92783925b5ee0f267d76",
+      "sha256_pixels": "5fdd87e985a97f27509f9454e5f1410452d4afb658a755364a4e6040e162c000",
+      "largura": 6720,
+      "altura": 4480
+    },
+    "EOS_5DS_R___DSR2002.CR2": {
+      "sha256_cr2": "01b94b0586419d64894ccdf2e7b9f1defeedc7b51dfcd306c622fe784181a9b8",
+      "sha256_pixels": "3be8ad17a09cde56e9acafccf4834a8c0093e4b88cc171e1081f490e6a8fc9dd",
+      "largura": 8688,
+      "altura": 5792
+    },
+    "EOS_60D.CR2": {
+      "sha256_cr2": "865236ece3bf1f2f19a15001a8f0f99badf71e34b9eed1fead04d15daf87a154",
+      "sha256_pixels": "667814502d5a26090ccebcb66309bc4a26af2d40f6bd2dd86a8872f8b095372d",
+      "largura": 5184,
+      "altura": 3456
+    },
+    "EOS_6D_Mark_II.CR2": {
+      "sha256_cr2": "712815b910fa473f7aaeb97c0804292d996b16dd6b974a3ab9a7195a2e41d90c",
+      "sha256_pixels": "e81e9d77caea4718da7c41a256b1d3429271a180420a8ec8e0abe56d997a939c",
+      "largura": 6240,
+      "altura": 4160
+    },
+    "EOS_7D_ISO1250.CR2": {
+      "sha256_cr2": "b5e47c5fcf7332ac03e0134926f17a338a42e68c1fd7f83e16f45f4b767544e8",
+      "sha256_pixels": "41e720e81192494eef4c9c0e06885c4a4a5b4b2f1c65861ed85b1390a86f9c93",
+      "largura": 5184,
+      "altura": 3456
+    },
+    "EOS_80D__IMG_0096.CR2": {
+      "sha256_cr2": "f9c5404b57248c21e9b269721aa0d721c3b1281c94ebdee3c50bf32db42613a8",
+      "sha256_pixels": "2b4a1b0786af049131712c2aba498a620beba124af8a1d9fb47d783824fad0de",
+      "largura": 3000,
+      "altura": 2000
+    }
+  }
+}
