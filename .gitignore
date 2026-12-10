@@ -14,3 +14,6 @@ aero-ui-kit/
 # Saídas de teste/benchmark
 *.partial
 saida_testes/
+
+# Prints e texto do portfólio (ficam só neste computador)
+prints/
