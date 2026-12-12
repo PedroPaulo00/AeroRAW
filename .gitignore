@@ -9,6 +9,8 @@ dist/
 *.CR2
 *.cr2
 tests/corpus_usuario/
+# Fotos do usuário para calibrar a triagem (Etapa 11): locais, nunca publicar
+fotos_treinamento/
 # Kit visual usado só como referência: tem fontes comerciais (Frutiger), sem licença para redistribuir
 aero-ui-kit/
 # Saídas de teste/benchmark

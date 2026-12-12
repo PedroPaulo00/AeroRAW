@@ -23,6 +23,15 @@ relatar implementação, testes reais, limitações, progresso e modelo/esforço
 | U4 | Interface: janelas auxiliares | Claude Sonnet 5.5 (feita com o Opus 5.5) | Alto | ✅ Concluída (2026-12-10) |
 | U5 | Interface: revisão final | Claude Opus 5.5 | Alto | ✅ Concluída (2026-12-10) |
 | 10 | Distribuição | Claude Sonnet 5.5 | Alto (revisto na Etapa 9) | ✅ Concluída (2026-12-10) |
+| 11 | Viabilidade da triagem | Claude Opus 5.5 | Alto | ✅ Concluída (2026-12-12) |
+| 12 | Motor de triagem | Claude Opus 5.5 | Alto | ✅ Concluída (2026-12-12) |
+| 13 | Interface da triagem | Claude Sonnet 5.5 | Alto | ✅ Concluída (2026-12-12) |
+| 14 | Motor da IA local (Ollama ou compatível, só localhost) | Claude Sonnet 5.5 | Alto | ✅ Concluída (2026-12-12) |
+| 15 | Interface da IA local | Claude Sonnet 5.5 | Médio | ✅ Concluída (2026-12-12) |
+| 16 | Auditoria e versão 1.1.0 | Claude Opus 5.5 | Alto | — |
+
+Etapas 11 a 16: novas funcionalidades de `PROMPT_NOVAS_FUNCIONALIDADES.md`. A avaliação por IA na nuvem saiu do
+plano por decisão do usuário; fica só a IA local.
 
 ## Etapas
 
@@ -118,3 +127,37 @@ mais em repouso e nenhuma animação contínua.
 ### Etapa 10 — Distribuição ✅ (D-43)
 - PyInstaller onedir (portátil), Inno Setup (instalador), manual, documentação técnica,
   instruções de compilação, avisos de licenças de terceiros.
+
+### Etapa 11 — Viabilidade da triagem ✅ (D-44)
+- Spikes s38 (rostos e olhos), s39 (nitidez) e s40 (protótipo completo, com acerto, tempo e memória).
+- **Conclusão:** viável sem dependência nova de Python. São três modelos ONNX (cerca de 6,0 MiB) rodando no
+  `cv2.dnn`. Em 30 fotos: nitidez certa em 26 de 27 e olhos certos em 14 de 15. Mediana de 0,18 s por foto e pico
+  de 141 MB. Os limites foram calibrados nos mesmos dados, então há risco de sobreajuste.
+
+### Etapa 12 — Motor de triagem ✅ (D-44)
+- `aeroraw/triagem/` e `jobs/triagem.py`, modelos oficiais em `resources/modelos/`, sensibilidade Baixa, Média e
+  Alta com faixa "incerta", cancelamento imediato, licenças, fuzzing e `tools/avaliar_triagem.py`.
+- **Conclusão:** paridade com o MediaPipe oficial, resultado idêntico no executável empacotado, sem rede.
+  "Média" nas 35 fotos rotuladas: nitidez com 0 erros (3 incertas) e olhos com 1 erro (1 incerto). Conversão
+  intocada.
+
+### Etapa 13 — Interface da triagem ✅ (D-45)
+- "Analisar", filtros, sensibilidade, indicadores, caixa de aprovação e "Converter aprovadas" pela
+  `jobs/fila.Lote`. Análise em canal próprio, em grupos de 4.
+- **Conclusão:** 5000 fotos fictícias filtradas, reclassificadas e removidas em menos de 0,2 s por ação; 33 CR2
+  reais analisados em 7,7 s com a janela sem pausa maior que 18 ms. Conversão intocada.
+- O processo de análise usa até ~0,23 GB enquanto vive (considerar na Etapa 14, junto com o modelo local).
+
+### Etapa 14 — Motor da IA local ✅ (D-46)
+- `aeroraw/ia/` (endereço, texto de sistema, resposta, armazenamento, cliente), `jobs/avaliacao.py` e
+  `tools/avaliar_ia.py`. Só localhost; modelos de nuvem recusados.
+- **Conclusão:** desligada, não lê a foto nem conecta; endereço de fora recusado; resposta malformada vira erro
+  claro; cancelar encerra o processo e o servidor para de gerar. Conferido com um Ollama real (`qwen3.5:4b`):
+  104 a 185 s por foto, pico de 4,0 GB.
+
+### Etapa 15 — Interface da IA local ✅ (D-47)
+- Ligar e desligar, endereço, modelo e finalidade; avaliar 1 foto ou várias; nota geral, tabela de critérios, ponto
+  forte, limitação, melhoria e confiança; ordenar e filtrar pela nota. Texto do modelo sempre como texto puro.
+
+### Etapa 16 — Auditoria e versão 1.1.0
+- Suíte completa, fuzzing, gancho de rede, pacote, instalador e documentação.

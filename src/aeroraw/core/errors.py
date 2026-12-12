@@ -108,6 +108,55 @@ class ConversaoCancelada(ErroAeroRAW):
     mensagem_padrao = "Conversão cancelada. Nenhum arquivo incompleto foi deixado no destino."
 
 
+class ModeloIndisponivel(ErroAeroRAW):
+    """Triagem (D-44): um modelo de rosto faltando ou diferente do esperado (SHA-256)."""
+
+    codigo = "modelo_indisponivel"
+    mensagem_padrao = ("Os arquivos da triagem estão ausentes ou danificados. Reinstale o AeroRAW; "
+                       "a conversão continua funcionando.")
+
+
+class TriagemIndisponivel(ErroAeroRAW):
+    """Triagem (D-44): a foto não tem uma prévia da câmera que dê para analisar."""
+
+    codigo = "triagem_indisponivel"
+    mensagem_padrao = "Esta foto não tem a prévia da câmera que a triagem usa; ela continua podendo ser convertida."
+
+
+class IADesativada(ErroAeroRAW):
+    codigo = "ia_desativada"
+    mensagem_padrao = "A avaliação por IA está desligada."
+
+
+class IAEnderecoRecusado(ErroAeroRAW):
+    """Só se fala com um servidor neste computador (D-46)."""
+
+    codigo = "ia_endereco_recusado"
+    mensagem_padrao = "O endereço precisa ser deste computador, como http://127.0.0.1:11434."
+
+
+class IAIndisponivel(ErroAeroRAW):
+    codigo = "ia_indisponivel"
+    mensagem_padrao = "Não foi possível falar com o servidor de IA local. Confira se ele está aberto."
+
+
+class IAModeloRemoto(ErroAeroRAW):
+    """O servidor local repassaria a foto para fora do computador (D-46)."""
+
+    codigo = "ia_modelo_remoto"
+    mensagem_padrao = "Este modelo roda na nuvem: a foto sairia do computador. Escolha um modelo instalado aqui."
+
+
+class IAModeloInadequado(ErroAeroRAW):
+    codigo = "ia_modelo_inadequado"
+    mensagem_padrao = "O modelo escolhido não está instalado ou não enxerga imagens."
+
+
+class IARespostaInvalida(ErroAeroRAW):
+    codigo = "ia_resposta_invalida"
+    mensagem_padrao = "A resposta do modelo veio fora do formato pedido."
+
+
 class FalhaInesperada(ErroAeroRAW):
     codigo = "falha_inesperada"
     mensagem_padrao = "Erro inesperado durante o processamento."

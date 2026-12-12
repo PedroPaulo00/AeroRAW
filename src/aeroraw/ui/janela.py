@@ -1,10 +1,11 @@
 """Janela principal.
 
 Lista de fotos (arquivos e pastas, arrastar e soltar), prévia, informações, opções, conversão em
-lote com progresso e cancelamento, comparação revelação × PNG, relatório e histórico.
+lote com progresso e cancelamento, triagem (borradas e olhos fechados), avaliação por IA local, comparação revelação × PNG,
+relatório e histórico.
 
-A janela nunca abre um CR2 diretamente: leitura e comparação passam pelos canais do ``executor`` e
-a conversão pela fila (``jobs/fila.py``), todos em processos de trabalho. Perguntas ao usuário
+A janela nunca abre um CR2 diretamente: leitura e comparação passam pelos canais do ``executor``, a
+triagem pelo canal dela (``triagem_na_tela``) e a conversão pela fila (``jobs/fila.py``), todos em processos de trabalho. Perguntas ao usuário
 passam por ``self.perguntar`` e a abertura de pastas por ``self.abrir_pasta`` (substituíveis nos
 testes).
 """
@@ -16,7 +17,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtCore import QItemSelection, QItemSelectionModel, QPoint, Qt, Signal
 from PySide6.QtGui import QAction, QIcon, QImage, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -25,6 +26,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidgetItem,
     QMainWindow,
+    QMenu,
     QScrollArea,
     QSplitter,
     QStackedWidget,
@@ -59,9 +61,11 @@ from ..jobs.previa import (
     previa_camera,
 )
 from ..jobs.tasks import SaidaConversao
+from ..triagem.resultado import Classificacao, MedidasTriagem, Nitidez, Olhos, Sensibilidade, classificar
 from .aero import vidro
 from .aero.moldura import LADO, TOPO, Moldura
 from .auxiliares import perguntar
+from .dialogo_ia import DialogoIA
 from .dialogos import DialogoComparacao, DialogoHistorico, DialogoRelatorio, DialogoSobre
 from .executor import PRIORIDADE_ALTA, Canal
 from .icones import icone
@@ -70,7 +74,9 @@ from .painel_opcoes import PainelOpcoes
 from .partes import (
     ALTURA_DA_DOCA,
     LEGENDA_PREVIA,
+    PAPEL_APROVADA,
     PAPEL_CHAVE,
+    PAPEL_ETIQUETAS,
     PAPEL_FRACAO,
     PAPEL_SITUACAO,
     BarraAcoes,
@@ -83,6 +89,16 @@ from .partes import (
 )
 from .sistema import abrir_pasta
 from .temas import TEMAS, aplicar_tema
+from .triagem_na_tela import (
+    APROVADAS,
+    FILTROS,
+    TODAS,
+    FilaTriagem,
+    aprovada,
+    descricao,
+    etiquetas,
+    grupos,
+)
 
 __all__ = ["LEGENDA_PREVIA", "Foto", "JanelaPrincipal"]
 
@@ -109,6 +125,11 @@ class Foto:
     nota: str = ""               # desfecho sem relatório (cancelada antes de começar, por exemplo)
     nota_tipo: str = "aviso"
     fracao: float | None = None  # andamento da conversão (0 a 1)
+    # --- triagem ---
+    medidas: MedidasTriagem | None = None
+    classe: Classificacao | None = None   # as medidas lidas com a sensibilidade em uso
+    erro_triagem: ErroAeroRAW | None = None
+    escolha: bool | None = None  # aprovação marcada pelo usuário; None segue a sugestão
 
 
 def _mb(n: int) -> str:
@@ -156,6 +177,9 @@ class JanelaPrincipal(Moldura, QMainWindow):
         self._ativas: dict[str, tuple[str, float]] = {}  # chave -> (etapa, fração)
         self._do_lote: set[str] = set()
         self._comparando: str | None = None
+        self._filtro = TODAS
+        self._grupos: dict[str, set[str]] = {chave: set() for chave, _ in FILTROS}  # fotos de cada filtro
+        self._com_triagem: set[str] = set()  # fotos com análise ou marca: enquanto houver, há filtros
         self._estreita: bool | None = None    # ainda não medida
         self._selo: str | None = None
         self._tema_claro = config.tema if config.tema != _ESCURO else "aero_claro"  # para onde o botão volta
@@ -165,6 +189,7 @@ class JanelaPrincipal(Moldura, QMainWindow):
         self._evento_lote.connect(self._tratar_evento)
         self.leve = Canal("leve", parent=self)
         self.pesado = Canal("pesado", reciclar=True, parent=self)
+        self.triagem = FilaTriagem(self._recebeu_triagem, self._terminou_triagem, parent=self)
 
         self.setWindowTitle("AeroRAW Converter")
         self.setWindowIcon(icone("app"))
@@ -204,13 +229,24 @@ class JanelaPrincipal(Moldura, QMainWindow):
         self.painel_fotos, self.painel_previa = PainelFotos(), PainelPrevia()
         self.lista = self.painel_fotos.lista
         self.visor, self.campos = self.painel_previa.visor, self.painel_previa.campos
+        self.botao_analisar, self.filtro = self.painel_fotos.analisar, self.painel_fotos.filtro
+        self.botao_avaliar = self.painel_fotos.avaliar
+        self.sensibilidade = self.painel_fotos.sensibilidade
+        self.botao_aprovadas = self.painel_fotos.converter_aprovadas
+        self.sensibilidade.setCurrentIndex(self.sensibilidade.findData(self.config.sensibilidade))
+        self.sensibilidade.currentIndexChanged.connect(lambda _: self._mudou_a_sensibilidade())
+        self.filtro.currentIndexChanged.connect(lambda _: self._filtrar(self.filtro.currentData()))
+        self.lista.itemDelegate().alternar.connect(lambda linha: self._aprovar([linha]))
+        self.lista.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.lista.customContextMenuRequested.connect(self._menu_da_lista)
+        self.lista.espaco.connect(lambda: self._aprovar(self._linhas_marcadas()))
         self.lista.currentItemChanged.connect(lambda *_: self._selecionou())
         self.lista.itemSelectionChanged.connect(self._atualizar_botoes)
         fotos = QSplitter(Qt.Orientation.Horizontal)
         fotos.addWidget(self.painel_fotos)
         fotos.addWidget(self.painel_previa)
         fotos.setStretchFactor(1, 1)
-        fotos.setSizes([255, 560])
+        fotos.setSizes([285, 530])  # 285: cabe “Borrada · olhos fechados” no item
         fotos.setChildrenCollapsible(False)
         self.centro = QStackedWidget()
         self.centro.addWidget(self.vazia)
@@ -240,7 +276,9 @@ class JanelaPrincipal(Moldura, QMainWindow):
                             (self.botao_remover, self.remover_selecionada), (self.botao_comparar, self.comparar),
                             (self.botao_relatorio, self.mostrar_relatorio), (self.botao_destino, self.abrir_destino),
                             (self.botao_historico, self.mostrar_historico), (self.botao_cancelar, self.cancelar),
-                            (self.botao_converter, self.converter), (self.botao_todas, self.converter_todas)):
+                            (self.botao_converter, self.converter), (self.botao_todas, self.converter_todas),
+                            (self.botao_analisar, self.analisar), (self.botao_aprovadas, self.converter_aprovadas),
+                            (self.botao_avaliar, self.avaliar_com_ia)):
             botao.clicked.connect(lambda _=False, a=acao: a())
         self.botao_opcoes.toggled.connect(self._mostrar_opcoes)
 
@@ -263,6 +301,8 @@ class JanelaPrincipal(Moldura, QMainWindow):
                              (QKeySequence.StandardKey.Delete, self.remover_selecionada),
                              (QKeySequence("Ctrl+Return"), self.converter),
                              (QKeySequence("Ctrl+Shift+Return"), self.converter_todas),
+                             (QKeySequence("Ctrl+Shift+A"), self.analisar),
+                             (QKeySequence("Ctrl+Shift+I"), self.avaliar_com_ia),
                              (QKeySequence("Ctrl+T"), self.alternar_tema), (QKeySequence("F10"), self.abrir_menu)):
             a = QAction(self)
             a.setShortcut(atalho)
@@ -453,9 +493,15 @@ class JanelaPrincipal(Moldura, QMainWindow):
             item.setToolTip(foto.caminho)
             self._itens[chave] = item
             self.lista.addItem(item)
+            self._grupos[TODAS].add(chave)
             primeiro = primeiro or item
             novas.append(chave)
         self.lista.setUpdatesEnabled(True)
+        if novas and self._com_triagem:
+            # as recém-chegadas não têm análise: fora de "Todas", entrariam escondidas
+            if self._filtro != TODAS:
+                self.filtro.setCurrentIndex(0)
+            self._mostrar_triagem()
         inicio = 0
         while inicio < len(novas):
             tamanho = _PRIMEIRO_GRUPO if inicio == 0 else _GRUPO
@@ -498,11 +544,14 @@ class JanelaPrincipal(Moldura, QMainWindow):
         for chave, (item, falha) in zip(chaves, resultados):
             self._leu(chave, item, ErroAeroRAW.de_dict(falha) if falha is not None else None)
 
+    def _linhas_marcadas(self) -> list[int]:
+        """Linhas selecionadas e visíveis: o que o filtro esconde nunca sofre uma ação."""
+        return sorted(i.row() for i in self.lista.selectedIndexes() if not self.lista.isRowHidden(i.row()))
+
     def _marcadas(self) -> list[str]:
         """Chaves das fotos selecionadas, na ordem da lista."""
         # pelo número da linha: ``lista.row(item)`` procura o item e tornaria isto quadrático
-        linhas = sorted(i.row() for i in self.lista.selectedIndexes())
-        return [self.lista.item(n).data(PAPEL_CHAVE) for n in linhas]
+        return [self.lista.item(n).data(PAPEL_CHAVE) for n in self._linhas_marcadas()]
 
     def remover_selecionada(self) -> None:
         """Remove da lista as fotos selecionadas (as que estão sendo processadas ficam)."""
@@ -511,7 +560,7 @@ class JanelaPrincipal(Moldura, QMainWindow):
         # De baixo para cima, os números das linhas que faltam não mudam.
         self.lista.blockSignals(True)
         self.lista.setUpdatesEnabled(False)
-        for linha in sorted((i.row() for i in self.lista.selectedIndexes()), reverse=True):
+        for linha in reversed(self._linhas_marcadas()):
             chave = self.lista.item(linha).data(PAPEL_CHAVE)
             if chave == self._comparando or chave in self._ativas:
                 presas += 1
@@ -527,8 +576,12 @@ class JanelaPrincipal(Moldura, QMainWindow):
             self._previas.pop(chave, None)
             self._itens.pop(chave, None)
             self.lista.takeItem(linha)
+            self._com_triagem.discard(chave)
+            for conjunto in self._grupos.values():
+                conjunto.discard(chave)
         self.lista.setUpdatesEnabled(True)
         self.lista.blockSignals(False)
+        self._mostrar_triagem()
         self._mostrar_centro()
         if presas:
             self._avisar(_n(presas, "foto em processamento", "fotos em processamento")
@@ -582,6 +635,9 @@ class JanelaPrincipal(Moldura, QMainWindow):
         if erro is not None:
             item.setIcon(icone("erro"))
             item.setToolTip(f"{foto.caminho}\n{erro.mensagem}")
+            if chave in self._com_triagem:  # inválida nunca fica aprovada
+                self._situar(chave)
+                self._mostrar_triagem()
         elif resultado.miniatura is not None:
             item.setIcon(_icone_de_foto(qimage(resultado.miniatura)))
         else:
@@ -620,9 +676,11 @@ class JanelaPrincipal(Moldura, QMainWindow):
         for campo in self.campos.values():
             campo.setText("—")
             campo.setProperty("situacao", None)
+        self.campos["Triagem"].hide()
         foto = None
         if sel is None:
-            self.visor.definir(None, "Nenhuma foto selecionada")
+            vazio = self._filtro != TODAS and not self._grupos[self._filtro]
+            self.visor.definir(None, "Nenhuma foto neste filtro" if vazio else "Nenhuma foto selecionada")
             self.painel_previa.png.hide()
         else:
             chave, foto = sel
@@ -642,8 +700,8 @@ class JanelaPrincipal(Moldura, QMainWindow):
 
     @property
     def ocupado(self) -> bool:
-        """Há conversão ou comparação em andamento."""
-        return self.lote is not None or self._comparando is not None
+        """Há conversão, comparação ou análise de triagem em andamento."""
+        return self.lote is not None or self._comparando is not None or self.triagem.ativa
 
     def _atualizar_botoes(self) -> None:
         sel = self._selecionada()
@@ -661,13 +719,26 @@ class JanelaPrincipal(Moldura, QMainWindow):
         self.botao_comparar.setEnabled(convertida and livre)
         self.botao_relatorio.setEnabled(foto is not None and foto.saida is not None)
         self.botao_remover.setEnabled(bool(marcadas))
-        self.botao_cancelar.setEnabled(self.lote is not None and not self.lote.cancelado)
+        cancelavel = self.lote is not None or self.triagem.ativa
+        self.botao_cancelar.setEnabled(self.triagem.ativa or (self.lote is not None and not self.lote.cancelado))
         self.botao_destino.setEnabled(self._pasta_de_destino() is not None)
         # As opções são fotografadas no início do lote: travar evita achar que mudar vale para ele
         self.opcoes.setEnabled(self.lote is None)
-        self.doca.em_andamento(self.ocupado, cancelavel=self.lote is not None)
+        self.doca.em_andamento(self.ocupado, cancelavel=cancelavel)
         total = len(self.fotos)
         self.painel_fotos.titulo.setText(f"Fotos ({total})" if total else "Fotos")
+        aprovadas = len(self._grupos[APROVADAS])
+        self.botao_aprovadas.setEnabled(livre and aprovadas > 0)
+        texto = f"Converter {_n(aprovadas, 'aprovada', 'aprovadas')}" if aprovadas else "Converter aprovadas"
+        if texto != self.botao_aprovadas.text():
+            self.botao_aprovadas.setText(texto)
+            self.botao_aprovadas.updateGeometry()
+        self.botao_avaliar.setEnabled(livre and bool(convertiveis))  # as mesmas: selecionadas e válidas
+        pendentes = total > len(self._com_triagem)
+        self.botao_analisar.setEnabled(livre and pendentes)
+        self.botao_analisar.setToolTip(
+            "Procurar fotos borradas e de olhos fechados (Ctrl+Shift+A). Lê só a prévia da câmera; nada é alterado."
+            if pendentes else "Todas as fotos da lista já foram analisadas")
 
     def _preencher(self, foto: Foto) -> None:
         c = self.campos
@@ -708,6 +779,9 @@ class JanelaPrincipal(Moldura, QMainWindow):
             situacao, tipo = foto.nota, foto.nota_tipo
         if foto.ocupacao:
             situacao, tipo = foto.ocupacao, None
+        triagem = self._descricao(chave_de_caminho(foto.caminho))
+        c["Triagem"].setText(triagem.replace("\n", " · "))
+        c["Triagem"].setVisible(bool(triagem))
         c["Situação"].setText(situacao)
         c["Situação"].setToolTip(saida.resultado.caminho_png if saida and saida.resultado else "")
         c["Situação"].setProperty("situacao", tipo)
@@ -741,6 +815,226 @@ class JanelaPrincipal(Moldura, QMainWindow):
         if invalidas:
             notas.append(_n(invalidas, "arquivo inválido ficou de fora.", "arquivos inválidos ficaram de fora."))
         self._iniciar_lote(chaves, notas)
+
+    def converter_aprovadas(self) -> None:
+        """Converte as fotos aprovadas na triagem, estejam ou não visíveis no filtro."""
+        if self.ocupado:
+            return
+        orv, og = self.opcoes.opcoes_revelacao(), self.opcoes.opcoes_gravacao()
+        aprovadas = [c for c, _ in self._em_ordem() if c in self._grupos[APROVADAS]]
+        chaves = [c for c in aprovadas if not self._ja_convertida(self.fotos[c], orv, og)]
+        if not chaves:
+            if aprovadas:
+                self._avisar("Nada a converter: as aprovadas já foram convertidas com estas opções. "
+                             "Para repetir, selecione as fotos e use “Converter selecionada”.", "aviso")
+            return
+        fora = [f for c, f in self.fotos.items() if c not in self._grupos[APROVADAS] and f.erro_leitura is None]
+        sem_analise = sum(1 for f in fora if f.medidas is None and f.erro_triagem is None and f.escolha is None)
+        notas = []
+        if len(aprovadas) > len(chaves):
+            notas.append(_n(len(aprovadas) - len(chaves), "já convertida ficou de fora.",
+                            "já convertidas ficaram de fora."))
+        if len(fora) > sem_analise:
+            notas.append(_n(len(fora) - sem_analise, "não aprovada ficou de fora.", "não aprovadas ficaram de fora."))
+        if sem_analise:
+            notas.append(_n(sem_analise, "foto sem análise ficou de fora.", "fotos sem análise ficaram de fora."))
+        self._iniciar_lote(chaves, notas)
+
+    # ================================================================ triagem
+    def analisar(self) -> None:
+        """Analisa as fotos da lista que ainda não têm análise."""
+        if self.ocupado:
+            return
+        pendentes = [(c, f.caminho) for c, f in self._em_ordem()
+                     if f.medidas is None and f.erro_leitura is None
+                     and (f.erro_triagem is None or f.erro_triagem.codigo != "triagem_indisponivel")]
+        if not pendentes:
+            return
+        self.triagem.iniciar(pendentes)
+        self._avisar(f"Analisando {_n(len(pendentes), 'foto', 'fotos')}: nitidez e olhos fechados. "
+                     "Os arquivos não são alterados.", selo="analisar")
+        self.rotulo_foto.setText("")
+        self.progresso_foto.hide()
+        self.progresso.setRange(0, 1000)
+        self._atualizar_analise()
+        self._atualizar_botoes()
+
+    def _atualizar_analise(self) -> None:
+        feitas, total = self.triagem.feitas, self.triagem.total
+        self.progresso.setValue(round(1000 * feitas / max(1, total)))
+        self.rotulo_geral.setText(f"Análise: {feitas} de {_n(total, 'foto', 'fotos')}")
+
+    def _recebeu_triagem(self, resultados: list) -> None:
+        sel = self._selecionada()
+        atual = sel[0] if sel else None
+        self.lista.setUpdatesEnabled(False)
+        for chave, medidas, erro in resultados:
+            foto = self.fotos.get(chave)
+            if foto is None:
+                continue  # removida enquanto era analisada
+            foto.medidas, foto.erro_triagem = medidas, erro
+            if erro is not None:
+                log.warning("Triagem de %s: %s: %s", Path(foto.caminho).name, erro.codigo, erro.detalhe)
+            self._situar(chave)
+        self.lista.setUpdatesEnabled(True)
+        self._atualizar_analise()
+        self._mostrar_triagem()
+        if any(chave == atual for chave, _, _ in resultados):
+            self._atualizar()
+
+    def _terminou_triagem(self, erro: ErroAeroRAW | None) -> None:
+        if erro is not None:
+            log.error("Triagem interrompida: %s: %s", erro.codigo, erro.detalhe)
+            self._avisar(f"A análise não pôde ser feita: {erro.mensagem}", "erro")
+        else:
+            fotos = _n(len(self._com_triagem), "foto", "fotos")
+            self._avisar(f"Análise de {fotos}: {self._resumo_da_triagem()}", "ok")
+        self._atualizar()
+
+    def _resumo_da_triagem(self) -> str:
+        fotos = [self.fotos[c] for c in self._com_triagem]
+        classes = [f.classe for f in fotos if f.classe is not None]
+        borradas = sum(c.nitidez is Nitidez.BORRADA for c in classes)
+        fechados = sum(c.olhos is Olhos.FECHADOS for c in classes)
+        revisar = sum(c.nitidez is Nitidez.INCERTA or c.olhos is Olhos.INCERTO for c in classes)
+        partes = [_n(len(self._grupos[APROVADAS]), "aprovada", "aprovadas"), _n(borradas, "borrada", "borradas"),
+                  f"{fechados} de olhos fechados", f"{revisar} para revisar"]
+        sem = sum(f.medidas is None and f.erro_triagem is not None for f in fotos)
+        if sem:
+            partes.append(f"{sem} sem análise")
+        return f"{', '.join(partes)}."
+
+    def _descricao(self, chave: str) -> str:
+        foto = self.fotos.get(chave)
+        if foto is None or foto.erro_leitura is not None:
+            return ""
+        return descricao(foto.classe, foto.erro_triagem, chave in self._grupos[APROVADAS], foto.escolha)
+
+    def _situar(self, chave: str) -> None:
+        """Recalcula a triagem de UMA foto: classificação, filtros em que aparece e indicadores do item."""
+        foto, item = self.fotos[chave], self._itens[chave]
+        foto.classe = (classificar(foto.medidas, Sensibilidade(self.config.sensibilidade))
+                       if foto.medidas is not None else None)
+        invalida = foto.erro_leitura is not None
+        ok = aprovada(foto.classe, foto.erro_triagem, foto.escolha, invalida)
+        presentes = grupos(foto.classe, ok)
+        for filtro, conjunto in self._grupos.items():
+            (conjunto.add if filtro in presentes else conjunto.discard)(chave)
+        com_dados = foto.medidas is not None or foto.erro_triagem is not None or foto.escolha is not None
+        (self._com_triagem.add if com_dados else self._com_triagem.discard)(chave)
+        item.setData(PAPEL_ETIQUETAS, etiquetas(foto.classe, foto.erro_triagem))
+        item.setData(PAPEL_APROVADA, ok if com_dados and not invalida else None)
+        texto = self._descricao(chave)
+        dica = f"{foto.caminho}\n{foto.erro_leitura.mensagem}" if invalida else foto.caminho
+        item.setToolTip(f"{dica}\n\n{texto}" if texto else dica)
+        item.setData(Qt.ItemDataRole.AccessibleDescriptionRole, texto)
+
+    def _mostrar_triagem(self) -> None:
+        """Contagens dos filtros, visibilidade dos controles e o filtro em vigor."""
+        em_uso = bool(self._com_triagem)
+        self.painel_fotos.mostrar_triagem(em_uso)
+        if not em_uso and self._filtro != TODAS:
+            self.filtro.setCurrentIndex(0)  # chama _filtrar, que volta aqui
+            return
+        for i, (chave, nome) in enumerate(FILTROS):
+            self.filtro.setItemText(i, f"{nome} ({len(self._grupos[chave])})")
+        self._aplicar_filtro()
+        self._atualizar_botoes()
+
+    def _filtrar(self, filtro: str) -> None:
+        self._filtro = filtro
+        self._mostrar_triagem()
+        self._atualizar()
+
+    def _aplicar_filtro(self) -> None:
+        """Esconde o que não é do filtro; o que sumiu deixa de estar selecionado."""
+        lista, presentes = self.lista, self._grupos[self._filtro]
+        lista.setUpdatesEnabled(False)
+        for linha in range(lista.count()):
+            esconder = lista.item(linha).data(PAPEL_CHAVE) not in presentes
+            if lista.isRowHidden(linha) != esconder:
+                lista.setRowHidden(linha, esconder)
+        lista.setUpdatesEnabled(True)
+        # conferido sempre: ao remover, o Qt pode passar o item atual para um que está escondido
+        selecao = lista.selectionModel()
+        selecionadas = sorted(i.row() for i in selecao.selectedIndexes())
+        visiveis = [n for n in selecionadas if not lista.isRowHidden(n)]
+        atual = lista.currentRow()
+        primeiro_visivel = next((n for n in range(lista.count()) if not lista.isRowHidden(n)), -1)
+        perdeu_o_atual = lista.isRowHidden(atual) if atual >= 0 else primeiro_visivel >= 0
+        if len(visiveis) == len(selecionadas) and not perdeu_o_atual:
+            return
+        lista.blockSignals(True)
+        if len(visiveis) != len(selecionadas):
+            selecao.select(self._intervalos(visiveis), QItemSelectionModel.SelectionFlag.ClearAndSelect)
+        if perdeu_o_atual:
+            novo = visiveis[0] if visiveis else primeiro_visivel
+            if novo < 0:
+                selecao.clear()
+                selecao.clearCurrentIndex()
+            else:
+                selecao.setCurrentIndex(lista.model().index(novo, 0),
+                                        QItemSelectionModel.SelectionFlag.NoUpdate if visiveis
+                                        else QItemSelectionModel.SelectionFlag.ClearAndSelect)
+        lista.blockSignals(False)
+        lista.viewport().update()
+        if perdeu_o_atual:
+            self._selecionou()  # pede a prévia da nova foto atual
+
+    def _intervalos(self, linhas: list[int]) -> QItemSelection:
+        """Linhas em ordem viradas em faixas contínuas (selecionar uma a uma seria quadrático)."""
+        selecao, modelo = QItemSelection(), self.lista.model()
+        inicio = anterior = None
+        for linha in [*linhas, None]:
+            if inicio is not None and linha != anterior + 1:
+                selecao.select(modelo.index(inicio, 0), modelo.index(anterior, 0))
+                inicio = None
+            if inicio is None:
+                inicio = linha
+            anterior = linha
+        return selecao
+
+    def _mudou_a_sensibilidade(self) -> None:
+        """Só reclassifica o que já foi medido; as marcas do usuário ficam."""
+        self.config.sensibilidade = self.sensibilidade.currentData()
+        self.lista.setUpdatesEnabled(False)
+        for chave in list(self._com_triagem):
+            self._situar(chave)
+        self.lista.setUpdatesEnabled(True)
+        self._mostrar_triagem()
+        self._atualizar()
+
+    def _aprovar(self, linhas: list[int], escolha: bool | None = None, sugerida: bool = False) -> None:
+        """Marca as fotos das linhas. Sem ``escolha``, alterna: se alguma não está aprovada, aprova todas.
+
+        ``sugerida``: apaga a marca do usuário e volta à sugestão do programa.
+        """
+        if not self._com_triagem:
+            return  # a triagem não está em uso: não há caixa para marcar
+        chaves = [self.lista.item(n).data(PAPEL_CHAVE) for n in linhas]
+        chaves = [c for c in chaves if self.fotos[c].erro_leitura is None]
+        if not chaves:
+            return
+        if escolha is None and not sugerida:
+            escolha = not all(c in self._grupos[APROVADAS] for c in chaves)
+        self.lista.setUpdatesEnabled(False)
+        for chave in chaves:
+            self.fotos[chave].escolha = None if sugerida else escolha
+            self._situar(chave)
+        self.lista.setUpdatesEnabled(True)
+        self._mostrar_triagem()
+        self._atualizar()
+
+    def _menu_da_lista(self, ponto: QPoint) -> None:
+        linhas = self._linhas_marcadas()
+        if not linhas or not self._com_triagem:
+            return
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.addAction("Aprovar", lambda: self._aprovar(linhas, True))
+        menu.addAction("Tirar das aprovadas", lambda: self._aprovar(linhas, False))
+        menu.addAction("Usar a sugestão do programa", lambda: self._aprovar(linhas, sugerida=True))
+        menu.popup(self.lista.viewport().mapToGlobal(ponto))
 
     def _em_ordem(self):
         for i in range(self.lista.count()):
@@ -817,6 +1111,13 @@ class JanelaPrincipal(Moldura, QMainWindow):
         self.lote.iniciar()
 
     def cancelar(self) -> None:
+        if self.triagem.ativa:
+            feitas, total = self.triagem.feitas, self.triagem.total
+            self.triagem.cancelar()
+            self._avisar(f"Análise cancelada: {feitas} de {_n(total, 'foto analisada', 'fotos analisadas')}.",
+                         "aviso")
+            self._atualizar()
+            return
         if self.lote is None or self.lote.cancelado:
             return
         self._avisar("Cancelando… a etapa em curso precisa chegar a um ponto seguro.", selo="cancelar")
@@ -928,6 +1229,15 @@ class JanelaPrincipal(Moldura, QMainWindow):
         inicio = "Lote cancelado" if cancelado else "Lote concluído"
         return f"{inicio} em {_duracao(r.tempo_s)}: {', '.join(partes)}."
 
+    # ================================================================ avaliação por IA
+    def avaliar_com_ia(self) -> None:
+        """Janela da IA local com as fotos selecionadas. Enquanto aberta, não há conversão nem triagem."""
+        if self.ocupado or self.dialogo is not None:
+            return
+        caminhos = [self.fotos[c].caminho for c in self._marcadas() if self.fotos[c].erro_leitura is None]
+        if caminhos:
+            self._abrir_dialogo(DialogoIA(caminhos, self.config, self.perguntar, self))
+
     # ================================================================ comparação, relatório, destino
     def comparar(self) -> None:
         sel = self._selecionada()
@@ -1010,6 +1320,9 @@ class JanelaPrincipal(Moldura, QMainWindow):
         if self.lote is not None:
             self.lote.parar()
             self.lote = None
+        self.triagem.parar()
+        if isinstance(self.dialogo, DialogoIA):
+            self.dialogo.parar()
         self.pesado.parar()
         self.leve.parar()
         self._comparando = None

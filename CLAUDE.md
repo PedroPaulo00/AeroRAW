@@ -58,7 +58,15 @@
 - Conferência de metadados: compara só valores válidos na origem (data inválida no CR2 não recusa a
   foto; fica na evidência). Um `falha_verificacao` no fuzzing é investigado, não aceito.
 - Mudou leitura, conversão ou verificação? Rode `tools/fuzz_cr2.py` (campanha completa, ~11 min).
-- Sem telemetria, sem rede em tempo de execução, sem inicialização automática com o Windows.
+- Sem telemetria, sem rede em tempo de execução, sem inicialização automática com o Windows. Única exceção: a
+  avaliação por IA, opcional e desligada, só para este computador (D-46).
+- IA local (D-46): só `ia/cliente.py` usa a rede; endereço só por `ia/endereco.interpretar`; nenhum envio sem
+  `exigir_local` imediatamente antes (o Ollama repassa modelos `:cloud` à internet). Vai só a prévia reduzida, sem
+  EXIF nem nome do arquivo. Resposta do modelo e JSON salvo são dados de fora: ler por `ia/resultado` e mostrar como
+  texto puro. A nota geral é calculada pelo programa. `ia.cliente` e o OpenCV só se importam dentro das funções de
+  `jobs/avaliacao.py`. O texto de sistema é cópia do `PROMPT_NOVAS_FUNCIONALIDADES.md`: não reescrever.
+- IA na tela (D-47): decisões e textos em `ui/ia_na_tela.py`, janela em `ui/dialogo_ia.py`. Nada de rede sem a caixa
+  marcada. Canal próprio; cancelar descarta o canal. O programa não traz nem baixa a IA.
 - Distribuição (D-43): licença MIT; versão em `aeroraw/__init__.py` e `pyproject.toml`. Dependência nova entra em
   `AVISOS_DE_TERCEIROS.md` e em `montar_distribuicao._licencas`. Nunca mudar o `AppId` do instalador. O logo vem
   da arte do usuário, por `tools/preparar_logo.py`.
@@ -96,6 +104,19 @@
   `TAGS_PESSOAIS_PNG`; os testes nunca escrevem valores pessoais, só nomes de tags.
 - `tests/corpus_usuario/`: fotos do usuário, locais, NÃO CC0 — nunca distribuir, nunca citar
   autor/números de série em documentos; fora de `referencias.json`.
+- `fotos_treinamento/` (calibração da triagem) segue a mesma regra das fotos do usuário; rótulos e capturas com
+  rostos ficam na pasta temporária, nunca no projeto.
+- Triagem (D-44): analisa só a prévia JPEG da câmera (`jobs/triagem.imagem_da_camera`), nunca muda a conversão.
+  Modelos em `resources/modelos` (YuNet ONNX + `.tflite` OFICIAIS do MediaPipe), carregados só por
+  `triagem/modelos.carregar`: por BYTES conferidos pelo SHA-256 (o OpenCV não abre caminho com acento). Trocar um
+  modelo = novo SHA-256 em `modelos.ARQUIVOS`, `LEIA-ME.md`, D-44 e paridade medida. O TFLite no `cv2.dnn` recebe NCHW.
+  Medir (`analise`) é separado de classificar (`resultado`, sem OpenCV/NumPy: a interface importa). Mudou uma
+  medida? Suba `resultado.METODO` e rode `tools/avaliar_triagem.py`. Limites só em `resultado.LIMITES`, com faixa
+  "incerta". Sem rosto relevante, olhos = "N/A". Recorte da malha da imagem de 1280 px, lado 1,4 × caixa do YuNet.
+- Triagem na tela (D-45): decisões em `ui/triagem_na_tela.py`. "Aprovada" (caixa) não é "selecionada" (linha).
+  Toda mudança de análise, marca ou sensibilidade passa por `janela._situar` e depois `_mostrar_triagem`. Ação
+  sobre a seleção usa `_linhas_marcadas` (nunca o que o filtro esconde). A interface não pode carregar o OpenCV:
+  em `jobs/triagem.py`, `triagem.analise` e `triagem.modelos` só são importados dentro das funções.
 - Conversão sempre pela `jobs/fila.Lote` (D-34), inclusive de uma foto. "Substituir" só alcança os
   caminhos de `substituiveis`. Nunca rodar juntas duas fotos com o mesmo destino.
 - Eventos da fila chegam de outras linhas: na janela, passam pelo sinal `_evento_lote`.
@@ -116,6 +137,8 @@
 .\.venv\Scripts\python -X utf8 tools\gerar_referencias.py           # referências de regressão (não substitui)
 .\.venv\Scripts\python tools\benchmark.py --arquivos "EOS_350D*"
 .\.venv\Scripts\python -X utf8 tools\fuzz_cr2.py --saida %TEMP%\fuzz --quantidade 120 --semente 9   # CR2 danificados
+.\.venv\Scripts\python -X utf8 tools\avaliar_triagem.py --rotulos ROTULOS.json fotos_treinamento tests\corpus   # triagem
+.\.venv\Scripts\python -X utf8 tools\avaliar_ia.py --listar      # IA local: modelos; --modelo NOME foto.CR2 avalia
 .\.venv\Scripts\python -X utf8 tools\montar_distribuicao.py      # instalador, ZIP e SHA-256 em dist\
 .\.venv\Scripts\python -X utf8 tools\preparar_logo.py            # depois de trocar AeroRAW_logo.png (e gerar_icone.py)
 ```
@@ -131,17 +154,21 @@ Saídas temporárias grandes (PNG de 100–300 MB) devem ir para a pasta tempor�
 src/aeroraw/      core/ (errors, cr2_structure, raw_decoder, metadata, hashing, white_level, color,
                   demosaic, geometry, pipeline, png_writer, gravacao, validator, metricas, relatorio,
                   progresso, paralelo)
-                  jobs/ (worker, tasks, previa, fila, historico) · config/ (paths, settings, modes)
-                  ui/ (app, janela, partes, auxiliares, dialogos, painel_opcoes, temas, icones, imagens, executor, sistema)
+                  jobs/ (worker, tasks, previa, fila, historico, triagem, avaliacao) · config/ (paths, settings, modes)
+                  triagem/ (resultado, medidas, modelos, analise) — D-44
+                  ia/ (endereco, prompt, resultado, armazenamento, cliente) — D-46
+                  ui/ (app, janela, partes, auxiliares, dialogos, painel_opcoes, temas, icones, imagens, executor, sistema, triagem_na_tela,
+                  ia_na_tela, dialogo_ia)
                   ui/aero/ (tokens, orbes, simbolos, marca, movimento, botoes, folha, moldura, vidro,
                   pecas, menu)
-                  resources/icc/ · resources/logo/ · logging_setup.py · __main__.py
+                  resources/icc/ · resources/logo/ · resources/modelos/ · logging_setup.py · __main__.py
 tests/            unit/ · integration/ · corpus/ (CR2 reais, não versionados; MANIFEST.md)
                   corpus_usuario/ (5 CR2 do usuário, só locais; testes pulam se ausente)
                   auditoria_cor.py (leitor de ICC, CIELAB e ΔE2000 independentes do projeto)
 tests/regressao/  referencias.json (SHA-256 dos pixels dos 11 CR2; só via tools/gerar_referencias.py)
 tools/            baixar_corpus.py · inspecionar.py · revelar.py · converter.py · comparar.py ·
-                  gerar_referencias.py · benchmark.py (protótipo) · fuzz_cr2.py (CR2 danificados)
+                  gerar_referencias.py · benchmark.py (protótipo) · fuzz_cr2.py (CR2 danificados) ·
+                  avaliar_triagem.py (acerto da triagem contra rótulos guardados fora do projeto)
 vendor/exiftool/  ExifTool 13.66 (Perl Artistic/GPL)
 spikes/           protótipos e medições (referência; não importar no código final)
 packaging/        aeroraw.spec · instalador.iss · gerar_icone.py · aeroraw.ico · licencas/ (textos GNU)

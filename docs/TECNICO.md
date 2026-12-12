@@ -7,10 +7,31 @@ motivos de cada escolha, com as medições, em [DECISIONS.md](../DECISIONS.md).
 | Pasta | Conteúdo | Pode usar Qt? |
 |---|---|---|
 | `core/` | Leitura do CR2, revelação, cor, gravação do PNG, metadados, verificação e relatório | Não |
-| `jobs/` | Processo de trabalho isolado, fila de conversão, prévia e histórico | Não |
+| `jobs/` | Processo de trabalho isolado, fila de conversão, prévia, triagem, avaliação e histórico | Não |
+| `triagem/` | Triagem técnica (borradas e olhos fechados): medidas, modelos de rosto e classificação | Não |
+| `ia/` | Avaliação opcional por um modelo de IA neste computador | Não |
 | `config/` | Modos, opções, configurações salvas e caminhos | Não |
 | `ui/` | Interface PySide6; `ui/aero/` é a aparência (cores, botões, moldura, vidro) | Sim |
-| `resources/` | Perfis ICC (CC0) e o logo | — |
+| `resources/` | Perfis ICC (CC0), o logo e os modelos de rosto da triagem (`modelos/LEIA-ME.md`) | — |
+
+## Triagem (D-44)
+Analisa só a prévia JPEG que a câmera grava no CR2, no processo de trabalho (`jobs/triagem.analisar_fotos`), sem
+rede. Um detector de rostos (YuNet), a malha de 478 pontos e as expressões do MediaPipe rodam pelo OpenCV
+(`cv2.FaceDetectorYN` e `cv2.dnn`), carregados a partir dos bytes conferidos pelo SHA-256. A nitidez usa a medida
+de Crete et al. (2007) no rosto e a variância do laplaciano quando não há rosto. `triagem/resultado.classificar`
+transforma as medidas em nítida, borrada ou incerta e em olhos abertos, fechados, incertos ou "N/A", na sensibilidade
+escolhida. A conversão não usa nada disso.
+
+## IA local (D-46)
+Desligada por padrão. A tela é `ui/dialogo_ia` (D-47). `jobs/avaliacao` manda a prévia da câmera, reduzida a 1024 px e sem
+metadados, a um servidor deste computador (Ollama ou compatível com a API da OpenAI). `ia/cliente` é o único módulo
+que usa a rede, só para `127.0.0.1`/`::1`, e recusa modelos de nuvem. O programa não instala servidor nem modelo.
+Para experimentar, com um servidor já rodando:
+
+```powershell
+.\.venv\Scripts\python -X utf8 tools\avaliar_ia.py --listar
+.\.venv\Scripts\python -X utf8 tools\avaliar_ia.py --modelo NOME --finalidade portfólio foto.CR2
+```
 
 ## Caminho de uma conversão
 1. A janela monta um lote em `jobs/fila.Lote`. A conversão roda em outro processo (`jobs/worker`):

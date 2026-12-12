@@ -4,6 +4,89 @@ Formato baseado em "Keep a Changelog". Versões seguem SemVer.
 
 ## [Não lançado]
 
+### Etapa 15 — Interface da IA local (2026-12-12)
+#### Adicionado
+- Botão "Avaliar" (Ctrl+Shift+I) e a janela "Avaliação por IA": ligar, modelo, finalidade, andamento, cancelar,
+  nota geral, critérios, ponto forte, limitação, melhoria, confiança, ordenar e filtrar pela nota, comparar.
+- Sem Ollama ou modelo, instruções do que instalar. Seção no manual.
+- `ui/ia_na_tela.py`, `ui/dialogo_ia.py`, `Canal.cancelar`.
+#### Alterado
+- "Analisar" passou para uma linha própria, abaixo do título da lista.
+- `ModeloIA` foi para `ia/resultado.py`: a janela não carrega o cliente de rede.
+
+### Etapa 14 — Motor da IA local (2026-12-12)
+#### Adicionado
+- `aeroraw/ia/`: `endereco` (só localhost), `prompt` (texto de sistema e esquema JSON), `resultado` (leitura da
+  resposta e nota ponderada), `armazenamento` (por SHA-256) e `cliente` (Ollama ou compatível com a OpenAI).
+- `jobs/avaliacao.py`: avaliar uma foto, ler as salvas e comparar, no processo de trabalho.
+- `tools/avaliar_ia.py`: listar modelos, avaliar e ordenar pela linha de comando. Ainda não há tela.
+- Configurações `ia_ativada` (desligada), `ia_endereco` e `ia_modelo`.
+- Seis erros `IA...`, com mensagem em português.
+- Testes: `tests/unit/test_ia.py`, `tests/integration/test_ia_corpus.py` e `tests/servidor_ia_falso.py`.
+#### Segurança
+- Modelos de nuvem repassados pelo servidor local são recusados antes de qualquer envio (D-46).
+#### Corrigido
+- Modelo que raciocina, em servidor compatível com a OpenAI, devolvia resposta vazia e cortada.
+
+### Etapa 13 — Interface da triagem (2026-12-12)
+#### Adicionado
+- Botão "Analisar" (Ctrl+Shift+A), com andamento e "Cancelar" na doca.
+- Em cada foto: nitidez e olhos na lista, caixa de aprovação (clique, Espaço ou botão direito) e a nota de nitidez
+  na prévia.
+- Filtros Todas, Nítidas, Borradas, Olhos fechados e Aprovadas; sensibilidade baixa, média e alta, lembrada entre
+  sessões; "Converter aprovadas".
+- `ui/triagem_na_tela.py` e o símbolo da lupa. YuNet e MediaPipe na janela "Sobre".
+- Testes: `tests/unit/test_triagem_tela.py` (26) e um de ponta a ponta em `tests/integration/test_triagem_corpus.py`.
+#### Alterado
+- `jobs/triagem.py` importa o OpenCV só dentro das funções: o processo da janela não o carrega.
+- A lista começa um pouco mais larga (285 px), e o mínimo dela segue o conteúdo.
+#### Corrigido
+- `tools/avaliar_triagem.py` media a memória entre uma foto e outra e informava menos que o pico real.
+#### Decidido
+- D-45: o que é "aprovada", os filtros e a análise em canal próprio. O filtro "Selecionadas" do pedido virou
+  "Aprovadas".
+
+### Etapa 12 — Motor de triagem (2026-12-12)
+#### Adicionado
+- `aeroraw/triagem/`:
+  - `resultado`: medidas, sensibilidade Baixa, Média e Alta, faixa "incerta", nota de 0 a 100. Não importa o
+    OpenCV.
+  - `medidas`: Crete no miolo e na faixa dos olhos, laplaciano p90 e recorte alinhado.
+  - `modelos`: carga pelos bytes conferidos pelo SHA-256.
+  - `analise`: da imagem às medidas.
+- `jobs/triagem.py`: `analisar_fotos` no processo de trabalho, com erro por foto, progresso e cancelamento
+  imediato.
+- `resources/modelos/`: YuNet (MIT) e os `.tflite` oficiais da Face Mesh V2 e da Blendshape V2 do MediaPipe
+  (Apache-2.0). Inclui `LEIA-ME.md` com a origem e os SHA-256, e os textos das licenças.
+- Erros `ModeloIndisponivel` e `TriagemIndisponivel`.
+- `tools/avaliar_triagem.py`: acerto contra rótulos, tempo e memória.
+- Testes: `tests/unit/test_triagem.py` e `tests/integration/test_triagem_corpus.py`.
+#### Alterado
+- `tools/fuzz_cr2.py` passa cada CR2 danificado também pela triagem. A amostra do teste de auditoria confere isso.
+- `packaging/aeroraw.spec`, `tools/montar_distribuicao._licencas`, `AVISOS_DE_TERCEIROS.md` e `docs/TECNICO.md`:
+  incluem os modelos e as licenças deles.
+#### Corrigido durante a etapa
+- Um rosto grande e tremido passava como nítido: a medida do rosto inteiro, reduzida a 40 px entre os olhos,
+  apagava o tremido. A faixa dos olhos passou a ser uma segunda medida.
+#### Decidido
+- D-44 aceita: modelos oficiais do Google em vez das conversões ONNX de terceiros (paridade medida contra o
+  `mediapipe` 1.4.0). PNG como fonte da triagem fica para depois (decisão do usuário).
+- A conversão e `_PARAMETROS_FIXOS` não mudaram.
+
+### Etapa 11 — Viabilidade da triagem (2026-12-12)
+#### Adicionado
+- `spikes/s38_rostos_olhos.py`: rostos (YuNet), malha de 478 pontos e notas de expressões, com uma imagem de
+  conferência por rosto.
+- `spikes/s39_nitidez.py`: medidas de nitidez com desfoque artificial.
+- `spikes/s40_triagem_prototipo.py`: triagem completa com acerto, tempo e memória.
+#### Alterado
+- `.gitignore`: `fotos_treinamento/` e `prints/` ficam fora do repositório.
+#### Decidido
+- D-44 (proposta): YuNet, depois Face Mesh V2 e o modelo de expressões do MediaPipe, todos em `cv2.dnn`, sem
+  dependência nova de Python. Nitidez por Crete no rosto e pelo laplaciano p90 sem rosto. "N/A" sem rosto. IA só
+  local (a nuvem saiu do plano).
+- Nenhuma mudança na conversão nem no programa.
+
 ## [1.0.0] — 2026-12-10
 
 ### Etapa 10 — Distribuição

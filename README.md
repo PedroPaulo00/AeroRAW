@@ -17,7 +17,8 @@ quando o Windows avisar que o programa é desconhecido e como usar estão no
 ## O que o AeroRAW promete (e o que não promete)
 - ✅ PNG RGB 16 bits/canal, sem perdas na codificação, resolução original da área útil.
 - ✅ Nenhuma etapa em 8 bits, nenhum JPEG intermediário, miniatura embutida nunca usada na conversão.
-- ✅ Sem nitidez, redução de ruído, saturação, contraste, IA, redimensionamento ou ajustes automáticos.
+- ✅ A conversão não aplica nitidez, redução de ruído, saturação, contraste, IA, redimensionamento ou
+  ajustes automáticos.
 - ✅ CR2 original jamais modificado (verificado por SHA-256).
 - ✅ Mesmo enquadramento do JPEG da câmera (bordas do sensor registradas pela Canon).
 - ✅ Altas luzes estouradas brancas e neutras, sem clarear a foto por conta própria.
@@ -40,6 +41,10 @@ quando o Windows avisar que o programa é desconhecido e como usar estão no
 4. "Converter todas", ou selecione algumas (Ctrl, Shift, Ctrl+A) e converta só elas. "Cancelar"
    para a fila: o que já foi convertido fica e nenhum PNG incompleto é deixado.
 5. Depois: "Relatório" (técnico), "Comparar" (revelação × PNG), "Destino" (abre a pasta) e "Histórico".
+
+Triagem (opcional, a partir da 1.1.0): "Analisar" aponta as fotos borradas e as de olhos fechados, com modelos
+que rodam no próprio computador, e "Converter aprovadas" deixa essas de fora. A análise erra às vezes: confira
+antes de descartar (ver o [manual](docs/MANUAL.md)).
 
 Em janelas estreitas as opções ficam fechadas; o botão "Opções" as mostra no lugar da prévia.
 

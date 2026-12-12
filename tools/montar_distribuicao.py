@@ -42,6 +42,7 @@ DOCUMENTOS = (
 def _licencas() -> dict[str, list[Path]]:
     """Pasta em ``licencas/`` -> arquivos de licença daquele componente (os da versão instalada)."""
     gnu = RAIZ / "packaging" / "licencas"
+    modelos = RAIZ / "src" / "aeroraw" / "resources" / "modelos"  # triagem (D-44)
 
     def da_dist(padrao: str) -> list[Path]:
         pastas = sorted(BIBLIOTECAS.glob(padrao))
@@ -60,6 +61,8 @@ def _licencas() -> dict[str, list[Path]]:
         "psutil": da_dist("psutil-*.dist-info"),
         "Python": [Path(sys.base_prefix) / "LICENSE.txt"],
         "PyInstaller": da_dist("pyinstaller-6*.dist-info"),
+        "YuNet": [modelos / "LICENSE-YuNet.txt"],
+        "MediaPipe": [modelos / "LICENSE-Apache-2.0.txt", modelos / "LEIA-ME.md"],
     }
 
 

@@ -90,6 +90,15 @@ class Canal(QObject):
         if not self._parando.is_set():
             ao_terminar(resultado, erro)
 
+    def cancelar(self, espera_s: float = 2.0) -> None:
+        """Como ``parar``, mas primeiro pede à tarefa que pare: o processo sai como cancelado, e não
+        como se tivesse caído. O canal não serve mais depois disto."""
+        self._parando.set()
+        self._processo.pedir_cancelamento()
+        self._fila.put((-1, -1, None))
+        self._linha.join(timeout=espera_s)
+        self.parar()
+
     def parar(self, espera_s: float = 10.0) -> None:
         """Interrompe o que estiver rodando e encerra o processo. Respostas pendentes são descartadas."""
         self._parando.set()

@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any, Callable
 
+from ..ia import endereco
 from .paths import pasta_dados
 
 log = logging.getLogger("aeroraw.config")
@@ -46,6 +47,12 @@ class Configuracoes:
     pasta_ultima_abertura: str = ""
     # --- lote (Etapa 7) ---
     paralelismo: int = 1             # conversões simultâneas; 1 = o mais econômico (D-12)
+    # --- triagem (Etapa 13) ---
+    sensibilidade: str = "media"
+    # --- avaliação por IA local (Etapa 14): desligada por padrão (D-46) ---
+    ia_ativada: bool = False
+    ia_endereco: str = endereco.PADRAO
+    ia_modelo: str = ""
 
 
 def _tempo(v: Any) -> bool:
@@ -79,6 +86,10 @@ _VALIDOS: dict[str, Callable[[Any], bool]] = {
     "duplicados": _um_de("renomear", "pular"),  # "substituir" não é lembrado
     "pasta_ultima_abertura": _texto,
     "paralelismo": lambda v: type(v) is int and 1 <= v <= 4,
+    "sensibilidade": _um_de("baixa", "media", "alta"),
+    "ia_ativada": lambda v: type(v) is bool,
+    "ia_endereco": endereco.valido,  # só este computador: um arquivo alterado volta ao padrão
+    "ia_modelo": lambda v: isinstance(v, str) and len(v) <= 200 and v.isprintable(),
 }
 
 

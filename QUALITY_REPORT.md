@@ -997,3 +997,286 @@ de `vendor/`.
 - O instalador foi executado em modo silencioso; as telas do assistente não foram conferidas visualmente.
 - Sem assinatura digital: o aviso do SmartScreen aparece para quem baixar. O texto do manual sobre esse aviso não
   foi conferido com um arquivo baixado da internet.
+
+---
+
+## Etapa 11 — Viabilidade da triagem (protótipos em `spikes/`, 2026-12-12)
+
+Nada em `src/` mudou: a suíte e a regressão da conversão não foram rodadas de novo, porque não havia o que
+alterasse o resultado.
+
+**Amostra:** 30 fotos.
+- 19 do usuário: 17 CR2 e 2 JPG, em `fotos_treinamento/`, locais, todas da mesma câmera.
+- 11 CR2 do acervo CC0, sem rosto.
+- Rótulos dados por mim olhando as imagens ampliadas, guardados fora do projeto. Rótulos incertos não entram na
+  conta (nitidez: 3 fotos; olhos: 4).
+
+### Protótipo completo (`spikes/s40_triagem_prototipo.py`, regras da D-44, sensibilidade "Média")
+| Medida | Resultado |
+|---|---|
+| Nitidez certa | **26 de 27** (erro: IMG_6849, noite tremida com pontos de luz; laplaciano 64,2 acima do limite 40) |
+| Olhos certos | **14 de 15** (erro: IMG_8769, olhos semicerrados; nota de piscar 0,117 e 0,034) |
+| Tempo por foto (2ª rodada, modelos já carregados) | mediana **0,181 s**, máximo 0,766 s |
+| Memória (RSS) | 40 MB antes dos modelos, pico **141 MB** |
+
+### Margem do recorte da malha (mesmo script, `S40_MARGEM`)
+| Margem | Nitidez | Olhos | Observação |
+|---|---|---|---|
+| 1,3 | 26 de 27 | 13 de 15 | IMG_8773 (borrada, olhos fechados) com piscar 0,227 |
+| **1,4** | 26 de 27 | **14 de 15** | escolhida |
+| 1,5 | 26 de 27 | 13 de 14 | a malha perde o rosto da IMG_6773 (presença 0,55) |
+
+- Segunda passada da malha, com o recorte refeito pelos pontos: nas margens 1,3, 1,4 e 1,5 deu olhos 13/15, 14/15
+  e 12/14. A malha perdeu os rostos da IMG_6823 e da IMG_8793. **Recusada.**
+- **Instabilidade medida:** a nota de piscar de um mesmo rosto muda com o enquadramento. Na IMG_8773 deu 0,227,
+  0,284 e 0,426 nas margens 1,3, 1,4 e 1,5. Fotos perto do limite podem mudar de resposta.
+
+### Sensibilidade (notas da execução com margem 1,4; contagem sobre os rótulos seguros)
+| Medida | Baixa | Média | Alta |
+|---|---|---|---|
+| Rosto, Crete < limite = borrada | 0,30: 3 de 4 borradas achadas, 0 de 10 nítidas marcadas | **0,345: 4 de 4, 0 de 10** | 0,36: 4 de 4, 1 de 10 (IMG_8171, 0,354) |
+| Olhos, piscar ≥ limite = fechados | 0,35: 3 de 7 fechados achados, 0 de 8 abertos marcados | **0,25: 6 de 7, 0 de 8** | 0,22: 6 de 7, 0 de 8 |
+| Sem rosto, laplaciano p90 < limite | 25: 1 de 2 borradas, 0 de 11 nítidas | **40: 1 de 2, 0 de 11** | 70: 2 de 2, 0 de 11 |
+
+- Folgas: com rosto, nítidas de 0,354 a 0,536 e borradas de 0,245 a 0,318. Olhos abertos até 0,184; fechados a
+  partir de 0,284, menos a IMG_8769.
+- Sem rosto, o limite 70 pegaria a IMG_6849, mas nas fotos do usuário analisadas sem o rosto houve nítidas com
+  47,4 (IMG_8793, rótulo incerto) e 84,8 (IMG_6773). Por isso a noite tremida (64,2) fica no meio delas: o
+  laplaciano sozinho não separa esse caso.
+
+### Medidas parciais (s38 e s39)
+- **YuNet:**
+  - Achou também uma lâmpada, um tambor, uma tatuagem e borrões. A presença da malha ≥ 0,9 eliminou todos; a
+    lâmpada teve 0,89.
+  - Não achou um baterista de cabeça muito inclinada (IMG_8793).
+  - Tempo: cerca de 0,03 s por foto a 1280 px. A malha leva cerca de 0,01 s por rosto.
+- **Olhos:** a nota de piscar separa melhor que o EAR. Com o EAR, abertos começam em 0,217, fechados vão até 0,14 e
+  a IMG_8769 mediu 0,216. O olho distante de um rosto de perfil deu 0,86, sem sentido.
+- **Nitidez, desfoque artificial** (gaussiano σ 1, 2 e 4; movimento de 5, 11 e 21 px): todas as medidas caem de
+  forma regular nas 19 fotos.
+- **Nitidez no rosto:** o laplaciano simples confunde pele lisa em foco (14,3) com borrão; Crete não confunde.
+- **Nitidez da imagem inteira:**
+  - Laplaciano p90: borradas de 5,3 a 64,2; nítidas do acervo de 130 a 796.
+  - Crete por blocos foi instável.
+- **Prévia:** `previa_camera(…, 2592)` leva cerca de 0,09 s. Com 1280, cerca de 0,22 s, por causa da redução em
+  NumPy.
+
+### Limitações e não verificado
+- A amostra é pequena e de uma câmera só. Os limites foram calibrados nos mesmos dados avaliados (risco de
+  sobreajuste). Não há fotos de olhos fechados nítidas e de frente em número suficiente, nem noite tremida sem rosto
+  além de uma.
+- A paridade das conversões ONNX de terceiros contra o MediaPipe oficial não foi conferida por mim. O autor delas
+  informa erro máximo de 0,0148 nas expressões.
+- Não medido:
+  - PNG já convertido como fonte.
+  - O executável empacotado com os modelos.
+  - Computador mais fraco.
+  - Tempo de carga dos modelos, isoladamente.
+- O caso mais lento (0,766 s) não foi identificado.
+
+---
+
+## Etapa 12 — Motor de triagem (2026-12-12)
+
+### Testes automatizados
+- Suíte completa: **724 aprovados, 0 falhas, em 14 min 27 s**. Antes eram 682; entraram 42 da triagem. A regressão
+  (SHA-256 dos pixels dos 11 CR2) está entre os aprovados. Em `core/`, a única mudança é o acréscimo de duas
+  classes de erro.
+- `tests/unit/test_triagem.py` (35 testes):
+  - classificação, sensibilidades monotônicas, nota, rosto do fundo ignorado;
+  - Crete e laplaciano com desfoque e tremido sintéticos, geometria do recorte;
+  - cabeçalho JPEG com 3000 versões danificadas;
+  - modelos: SHA-256, arquivo ausente ou alterado, pasta com acentos;
+  - o módulo de resultado não carrega o OpenCV.
+- `tests/integration/test_triagem_corpus.py` (7 testes):
+  - acervo inteiro nítido, sem rostos e com o CR2 intacto;
+  - processo de trabalho igual ao local, com erro só da foto ruim;
+  - resultado igual com 1 e 4 linhas de execução;
+  - sem rede nem processos (gancho de auditoria);
+  - cancelamento antes e no meio do lote;
+  - fotos do usuário, incluindo o rosto grande tremido.
+- **Contraprovas** (defeito introduzido, código restaurado e testes de novo verdes):
+  1. Classificar só pelo miolo do rosto: 2 testes falharam.
+  2. Abrir um socket na triagem: o teste de auditoria falhou.
+
+### Paridade dos modelos (ambiente temporário com `mediapipe` 1.4.0, fora do projeto; 46 rostos ONNX × TFLite, 17 achados pelo MediaPipe)
+| Comparação | Maior diferença |
+|---|---|
+| Malha: ONNX (Etapa 11) × TFLite oficial no `cv2.dnn`, mesmo recorte | 0,0007 px (no recorte de 256) |
+| Expressões: ONNX × TFLite oficial, mesma entrada | < 0,00001 |
+| Expressões a partir dos pontos do MediaPipe × as do próprio MediaPipe oficial | 0,00001 |
+| Ponta a ponta (detector diferente), pontos | erro mediano de 0,7% a 3,2% da distância entre os olhos (exceção: IMG_6823, 12%; causa não investigada) |
+
+- A premissa da carga por bytes foi conferida: o OpenCV não abre nenhum dos dois modelos por um caminho com
+  `Usuário João`.
+- Tempo por modelo, no OpenCV:
+  - Malha: 9,9 ms em TFLite contra 4,3 ms em ONNX.
+  - Expressões: 1,8 ms contra 2,0 ms.
+  - Carga: 9 a 11 ms para a malha em TFLite e 4 a 5 ms para as expressões. A do YuNet não foi medida
+    isoladamente.
+
+### Acerto (`tools/avaliar_triagem.py`; 35 fotos: as 19 de `fotos_treinamento`, as 11 do acervo e as 5 de `tests/corpus_usuario`)
+| Sensibilidade | Nitidez (certas / erradas / incertas) | Olhos (certos / errados / incertos) |
+|---|---|---|
+| Baixa | 25 / 2 / 1 | 10 / 2 / 4 |
+| **Média** | **25 / 0 / 3** | **14 / 1 / 1** |
+| Alta | 22 / 0 / 6 | 13 / 1 / 2 |
+
+- **Média:**
+  - Nitidez incerta em 3 fotos: a noite tremida (IMG_6849), o rosto grande tremido (img_teste (2)) e a ESSA_7, que
+    é nítida mas tem a faixa dos olhos em 0,368.
+  - Olhos errados em 1 foto: a IMG_8769, com olhos semicerrados.
+- **Baixa** só marca os casos claros. Os 2 erros de nitidez são as duas tremidas, que saem como nítidas.
+- **O defeito achado e corrigido:**
+  - img_teste (2): rosto com 229 px entre os olhos, tremido, mas Crete 0,409 no miolo (seria "nítida").
+  - Testei o miolo em outras escalas (original, 60 e 80 px): nenhuma separa nítidas de borradas, porque elas se
+    cruzam.
+  - Com a faixa dos olhos (0,360), a foto passou a "incerta" na Média e na Alta.
+- Tempo por foto: mediana de 0,199 s, máximo de 0,278 s (IMG_8793, 10 rostos). Memória: 39 MB antes dos modelos,
+  pico de 145 MB.
+  - **Correção (Etapa 13):** esses 145 MB saíram de amostras tiradas entre uma foto e outra. O pico real, dentro da
+    análise, é de 218 MB (234 MB no processo de trabalho). A ferramenta agora lê o pico registrado pelo Windows.
+
+### CR2 danificados (`tools/fuzz_cr2.py --quantidade 120 --semente 9`, agora também pela triagem)
+- 370 casos em 690 s.
+- **0 violações, 0 casos para analisar, 0 ExifTool órfão.**
+- Triagem: 243 analisados, 104 `arquivo_corrompido`, 15 `formato_invalido`, 7 `triagem_indisponivel` e 1
+  `formato_nao_suportado`.
+- A triagem mais lenta levou 0,25 s. Nenhuma queda ou travamento no processo de trabalho.
+
+### Executável empacotado (diagnóstico com a MESMA receita, fora de `dist/`)
+- Feito com `packaging/aeroraw.spec`, trocando só o ponto de entrada por um script que roda a triagem. Ele mostra
+  que os modelos e as licenças estão em `_internal/aeroraw/resources/modelos` e que a triagem roda empacotada,
+  inclusive no processo de trabalho.
+- Teste com 4 CR2: 2 do acervo (um de 50 MP) e 2 com rostos.
+  - O resultado **igual byte a byte** ao do Python.
+  - Dentro do processo de trabalho e fora dele, o resultado foi o mesmo.
+- O instalador não foi refeito. A versão 1.0.0 em `dist/` continua sendo a publicada.
+- `montar_distribuicao._licencas` acha os textos de todos os componentes, inclusive `YuNet/` e `MediaPipe/`.
+
+### Limitações e não verificado
+- Os limites continuam calibrados em poucas fotos e numa câmera só, com 5 rostos borrados. A folga da faixa dos
+  olhos é de 0,008.
+- A ESSA_7 nítida virou "incerta" por causa da segunda medida. Se aparecerem mais casos assim, será preciso
+  recalibrar.
+- O olho semicerrado (IMG_8769) continua errado.
+- Os rostos muito inclinados ou de perfil a mais de 80° ficam fora da ficha do modelo.
+- Ainda não há interface (Etapa 13). Por isso não foi medido o efeito na memória do canal da interface, nem com
+  5000 fotos.
+- Não testado num computador mais fraco.
+
+## Etapa 13 — Interface da triagem (2026-12-12)
+
+### Testes automatizados
+- Suíte completa: **751 aprovados, 0 falhas, em 16 min 45 s** (antes eram 724; entraram 27). A regressão (SHA-256
+  dos pixels dos 11 CR2) está entre os aprovados. `core/` e o pipeline não mudaram nesta etapa.
+- Depois da suíte mudaram dois textos da janela "Sobre" e a medição de memória de `tools/avaliar_triagem.py`. Os
+  584 unitários rodaram de novo e passaram.
+- `tests/unit/test_triagem_tela.py` (26 testes, análise trocada por um dublê):
+  - sugestão, marca do usuário, filtros e textos;
+  - grupos, andamento, cancelamento com descarte do que chega depois, falha refeita foto a foto, modelos ausentes;
+  - filtros que desfazem a seleção do que somem; Ctrl+A e remover sem alcançar o escondido;
+  - Espaço, clique na caixa, menu, sensibilidade sem nova análise e lembrada;
+  - "Converter aprovadas" e o que ficou de fora; janela mínima, três temas, 5000 fotos.
+- Ponta a ponta (`test_triagem_corpus`, sem dublês): a janela analisa 2 CR2 no processo de trabalho, o usuário tira
+  um das aprovadas, só o outro vira PNG, e os dois CR2 ficam com o mesmo SHA-256.
+- **Contraprovas** (defeito introduzido, um teste falhou em cada, código restaurado):
+  1. Aceitar o resultado de uma análise cancelada.
+  2. "Converter aprovadas" levando também as não aprovadas.
+
+### Medidas
+- 5000 fotos fictícias, plataforma sem tela: um grupo de resultados 0,010 s; filtrar 0,064 s; voltar a "Todas"
+  0,035 s; trocar a sensibilidade 0,113 s; aprovar todas 0,184 s; remover todas 0,140 s.
+- Janela de verdade (sem aparecer na tela), 33 CR2 reais: análise em 7,7 s; maior pausa da interface 18 ms; memória
+  da janela de 109 para 111 MB, sem carregar o OpenCV; processo de análise com pico de 234 MB, encerrado 5,1 s
+  depois de ficar ocioso.
+- Acerto igual ao da Etapa 12 (a medida não mudou).
+- Capturas nos três temas, na janela mínima (680 × 560) e em 150%, na pasta temporária (têm rostos).
+
+### Limitações e não verificado
+- Análises e marcas não são gravadas: fechar o programa as perde.
+- 5000 fotos reais não foram analisadas. Pela mediana de 0,2 s, seriam uns 17 minutos (estimativa).
+- Clique, teclado e menu foram testados com eventos gerados pelo Qt; ninguém usou a tela com o mouse.
+- O executável e o instalador não foram refeitos nem testados com a tela nova (fica para a Etapa 16).
+- A campanha completa de CR2 danificados não foi repetida: em `jobs/triagem.py` só mudou o lugar das importações,
+  e a amostra de fuzzing da suíte passou.
+- Os limites da triagem continuam calibrados em poucas fotos de uma câmera (Etapa 12).
+
+## Etapa 14 — Motor da IA local (2026-12-12)
+
+Primeiro contra um servidor simulado (`tests/servidor_ia_falso.py`); depois, com autorização do usuário, contra um
+**Ollama 0.40.22** real instalado neste computador, com o modelo `qwen3.5:4b` (3,3 GB), só em CPU.
+
+### Testes automatizados
+- Suíte completa: **840 aprovados, 0 falhas, em 17 min 2 s** (antes eram 751; entraram 89). A regressão (SHA-256
+  dos pixels dos 11 CR2) está entre os aprovados. Em `core/`, só `errors.py` mudou.
+- `tests/unit/test_ia.py` (87): endereços aceitos e recusados; leitura de respostas boas e malformadas; nota
+  ponderada; arquivo salvo adulterado; os dois formatos de servidor; recusa de nuvem; redirecionamento; respostas
+  grandes, cortadas ou interrompidas; texto de sistema igual ao do pedido.
+- `tests/integration/test_ia_corpus.py` (2, com CR2 real no processo de trabalho):
+  - desligada, o gancho de auditoria não registra conexão alguma;
+  - ligada, a única conexão é para `127.0.0.1` na porta escolhida, sem abrir outro programa;
+  - a imagem enviada tem 1024 px no lado maior, menos de 500 KB, sem EXIF, e o nome do arquivo não vai junto;
+  - o CR2 fica com o mesmo SHA-256;
+  - cancelar no meio da geração encerra o processo em menos de 5 s, e o servidor vê a conexão fechar.
+- **Contraprovas** (defeito introduzido, testes falharam, código restaurado):
+  1. Sem a conferência de modelo remoto: 4 testes falharam.
+  2. Sem o trecho encerrável em volta da conversa: o teste de cancelamento falhou.
+- A janela continua sem carregar o OpenCV, o `http.client` e o cliente da IA.
+- `tools/avaliar_ia.py` contra o servidor simulado: listou, avaliou 2 CR2, recusou o modelo `:cloud` e, sem
+  servidor, deu mensagem clara. A linha do ranking saía com vírgulas no lugar dos pontos do nome; corrigida.
+
+### Com o Ollama real (2 CR2 do acervo CC0; 16 GB de RAM, sem placa de vídeo dedicada)
+- Instalador oficial com SHA-256 igual ao publicado e assinatura válida da Ollama Inc. O servidor escuta só em
+  `127.0.0.1:11434`.
+- `tools/avaliar_ia.py` listou e avaliou. O esquema JSON foi aceito, inclusive a nota "número ou nulo".
+- Tempo por foto: **104 a 185 s**. Comparação das duas (só texto): 40 s. Pico de memória do Ollama: **4,0 GB**
+  (RAM livre mínima de 3,9 GB na primeira avaliação).
+- As duas descrições batem com as imagens enviadas (árvore diante de um prédio de tijolos; secador num banheiro).
+- Salvar e reler: iguais (em pasta de dados temporária).
+- Cancelar no meio da geração: 1,3 s, e o Ollama parou de gerar (0,1 s de CPU nos 10 s medidos depois).
+- **Defeito achado e corrigido:** no caminho compatível com a OpenAI (testado no `/v1` do próprio Ollama), o modelo
+  gastava todo o limite raciocinando e a avaliação falhava depois de 400 s. O pedido agora leva
+  `reasoning_effort: "none"`, repetido sem o campo se o servidor responder 400. Depois: nota 6,3 em 185 s.
+- Corrigida também uma corrida no servidor simulado, que fazia um teste de cancelamento falhar às vezes.
+- Depois dessas correções: testes da IA 91 aprovados, três vezes seguidas; unitários 673 aprovados. A suíte completa
+  (840) rodou antes delas; `core/` e a conversão não mudaram depois.
+
+### Limitações e não verificado
+- Um modelo e duas fotos: não é uma avaliação da qualidade das notas. As notas mudam com a finalidade informada
+  (a mesma foto teve 6,0 sem finalidade e 5,4 para portfólio).
+- LM Studio e llama.cpp não foram testados.
+- Modelos `:cloud` não foram experimentados no Ollama real; a recusa só foi testada no simulado.
+- A auditoria de rede cobre o processo de trabalho nos testes da suíte; a repetição geral é da Etapa 16.
+- O executável e o instalador não foram refeitos.
+- A campanha de CR2 danificados não foi repetida: leitura, conversão e verificação não mudaram.
+
+## Etapa 15 — Interface da IA local (2026-12-12)
+
+### Testes automatizados
+- Suíte completa: **861 aprovados, 0 falhas, em 19 min** (na Etapa 14 eram 840; entraram 21). A regressão (SHA-256
+  dos pixels dos 11 CR2) está entre os aprovados. `core/`, o pipeline e `jobs/` não mudaram nesta etapa.
+- Uma primeira execução teve 2 falhas: o botão "Avaliar", ao lado de "Analisar", alargava o painel das fotos e
+  espremia a janela mínima. Os dois botões ganharam uma linha própria.
+- `tests/unit/test_ia_tela.py` (17, canal dublê): desligada não procura servidor; instruções sem servidor ou sem
+  modelo; uma foto por vez; texto puro; confirmação acima de 3 fotos; erros; cancelar; fechar; avaliar de novo;
+  ordem e filtro; endereço de fora; comparação; botão da janela; a janela não carrega a rede nem o OpenCV.
+- `tests/integration/test_ia_corpus.py` (+2): a janela avalia 2 CR2 pelo processo de trabalho contra o servidor
+  simulado, guarda e relê; cancelar fecha a conexão sem registrar falha.
+- **Contraprovas** (testes falharam em cada, código restaurado): aceitar resposta de avaliação cancelada; não pedir
+  confirmação; mostrar texto do modelo como HTML.
+
+### Pela janela, com o Ollama real (`qwen3.5:4b`, 3 CR2 do acervo CC0)
+- A janela achou o modelo, previu "de 6 a 9 min" e avaliou 2 fotos em 331 s (notas 5,7 e 4,6, finalidade
+  portfólio). Cancelar a terceira voltou de imediato. A comparação levou 80 s.
+- Maior pausa da interface durante o trabalho: 78 ms (plataforma sem tela).
+- Depois desse teste mudou o cancelamento (o processo passa a sair como cancelado, e não como falha no registro) e
+  a posição do botão; ambos cobertos pela suíte, não repetidos com o modelo real.
+- Capturas na plataforma nativa (desligada, sem servidor, com resultados, avaliando, tema claro, janela 680 × 560),
+  com respostas de mentira. Acharam observações cortadas e instruções sobrepostas; corrigidas.
+
+### Limitações e não verificado
+- Ninguém usou a janela com o mouse; cliques e teclas foram gerados pelo Qt.
+- Não testado em outra escala de tela (150%) nem com LM Studio ou llama.cpp.
+- As instruções de instalação não foram seguidas num computador limpo.
+- O executável e o instalador não foram refeitos (Etapa 16).

@@ -1,9 +1,10 @@
 # PROGRESS.md — Estado atual do projeto
 
-_Última atualização: 2026-12-10_
+_Última atualização: 2026-12-12_
 
 ## Etapa atual
-**Etapa 10 (Distribuição) CONCLUÍDA: versão 1.0.0.** Todas as etapas planejadas estão prontas.
+**Etapa 15 (Interface da IA local) CONCLUÍDA.** Triagem e IA local têm tela no código. A versão publicada continua
+a 1.0.0, sem nenhuma das duas: o instalador não foi refeito. Falta a Etapa 16, que aguarda autorização.
 
 ## Etapas concluídas
 - [x] Etapa 1 — Pesquisa e arquitetura (Opus 5.5, esforço alto)
@@ -21,6 +22,22 @@ _Última atualização: 2026-12-10_
 - [x] Etapa U4 — Janelas auxiliares (Opus 5.5)
 - [x] Etapa U5 — Revisão final da interface (Opus 5.5)
 - [x] Etapa 10 — Distribuição (Sonnet 5.5, esforço alto)
+- [x] Etapa 11 — Viabilidade da triagem (Opus 5.5, esforço alto)
+- [x] Etapa 12 — Motor de triagem (Opus 5.5, esforço alto)
+- [x] Etapa 13 — Interface da triagem (Sonnet 5.5, alto)
+- [x] Etapa 14 — Motor da IA local (Sonnet 5.5, alto)
+- [x] Etapa 15 — Interface da IA local (Sonnet 5.5, médio)
+- [ ] 16 — Auditoria e versão 1.1.0 (Opus 5.5, alto)
+
+## Decisões do usuário para as novas funcionalidades
+1. Sem nuvem: a avaliação por IA fica **só local** (localhost). Nada pago.
+2. Fotos para calibrar a triagem em `fotos_treinamento/` (locais, no `.gitignore`, nunca publicar nem citar autor
+   ou número de série). O usuário vai mandar mais depois: noite tremida sem rosto, olhos fechados nítidos de
+   frente e outra câmera. Recalibrar com `tools/avaliar_triagem.py`.
+3. `prints/` (capturas e texto do portfólio) fica só neste computador (`.gitignore`).
+4. PNG já convertido como fonte da triagem: fica para depois, com calibração própria (Etapa 12).
+5. IA (2026-12-12): o AeroRAW **não** traz nem baixa o Ollama ou o modelo. O usuário instala por conta própria; a
+   tela da Etapa 15 detecta se há servidor e, se não houver, explica o que instalar, o tamanho e o tempo esperado.
 
 ## Decisões do usuário sobre a interface
 1. Vidro: os três modos (desfoque = padrão, translúcido, opaco), com troca automática.
@@ -41,10 +58,10 @@ _Última atualização: 2026-12-10_
 3. Licença do projeto: escolher **depois das Etapas 8 e 9** — ou seja, **agora**, antes da Etapa 10.
 
 ## Programa instalado neste computador
-Versão 1.0.0, instalada pelo instalador em `%LOCALAPPDATA%\Programs\AeroRAW Converter`, com atalhos na Área de
-Trabalho e no menu Iniciar. A cópia manual anterior foi removida; configurações e histórico foram mantidos.
-Para atualizar depois de mudar o código: `tools/montar_distribuicao.py` e rodar o instalador novo (com
-autorização do usuário). O arquivo `AeroRAW Converter.rar` em `%LOCALAPPDATA%\Programs` é do usuário (versão antiga).
+Versão de teste com triagem e IA (montada em 12/12/2026, ainda numerada 1.0.0), instalada a pedido do usuário, com
+atalho na área de trabalho. Conferida pela automação do Windows: abrir foto, "Analisar" e "Avaliar" com o Ollama
+(209 s, sem erro no registro). O usuário vai testar e dizer o que muda **antes** de autorizar a Etapa 16.
+O instalador de teste está em `dist/teste/`; os arquivos da 1.0.0 publicada continuam em `dist/`, inalterados.
 
 ## Tarefas pendentes (todas do usuário ou opcionais)
 - Commit no GitHub e, se quiser distribuir, criar uma "Release" com o instalador, o ZIP e o `SHA256SUMS.txt`
@@ -52,6 +69,55 @@ autorização do usuário). O arquivo `AeroRAW Converter.rar` em `%LOCALAPPDATA%
 - Microsoft Store (acaba com o aviso do SmartScreen): quando o usuário quiser.
 - Conferências manuais (não automatizáveis aqui): o instalador com as telas visíveis, outro computador,
   Windows 10, arrastar fotos do Explorador, abrir um PNG gerado no app Fotos.
+
+## O que a Etapa 15 entregou (D-47)
+- Janela "Avaliação por IA" (`ui/dialogo_ia.py`, `ui/ia_na_tela.py`), botão "Avaliar", seção no manual.
+- Suíte: **861 aprovados, 0 falhas**. Conferida com o Ollama real pela janela.
+- Não conferido com mouse de verdade nem em 150%: vale o usuário experimentar antes da Etapa 16.
+
+## O que a Etapa 14 entregou (D-46)
+- `aeroraw/ia/`, `jobs/avaliacao.py`, `tools/avaliar_ia.py`, três configurações e seis erros. Sem dependência nova.
+- A documentação do Ollama mostrou que o servidor local repassa modelos `:cloud` à internet: o programa os recusa.
+- Conferido com um Ollama real: 104 a 185 s por foto, pico de 4,0 GB, cancelamento em 1,3 s. O teste achou e
+  corrigiu um defeito no caminho compatível com a OpenAI (modelo que raciocina).
+- **Ollama 0.40.22 e `qwen3.5:4b` ficaram instalados** neste computador (autorizado pelo usuário). O Ollama inicia
+  com o Windows.
+
+## O que a Etapa 13 entregou (D-45)
+- Botão "Analisar", filtros (Todas, Nítidas, Borradas, Olhos fechados, Aprovadas), sensibilidade, indicadores e
+  caixa de aprovação em cada foto, "Converter aprovadas". Código em `ui/triagem_na_tela.py`, `ui/janela.py` e
+  `ui/partes.py`.
+- Suíte: **751 aprovados, 0 falhas**. Depois dela mudaram só dois textos do "Sobre" e a medição de memória de
+  `tools/avaliar_triagem.py`; os 584 unitários rodaram de novo e passaram.
+- Correção de um número da Etapa 12: o pico de memória da análise é de ~220 MB, não 145 MB.
+
+## O que a Etapa 12 entregou (D-44)
+- `aeroraw/triagem/` (resultado, medidas, modelos, analise), `jobs/triagem.py` e `resources/modelos/`. Os modelos
+  são o YuNet e os `.tflite` oficiais do MediaPipe, com SHA-256 e licenças.
+- Também: os erros `ModeloIndisponivel` e `TriagemIndisponivel`, `tools/avaliar_triagem.py`, a triagem no
+  `fuzz_cr2.py`, a receita do PyInstaller, `_licencas`, os avisos de terceiros e o TECNICO.
+- Resultados:
+  - Paridade com o MediaPipe oficial.
+  - Empacotado igual byte a byte ao Python.
+  - Fuzzing com 370 casos e 0 violações.
+  - Suíte: **724 aprovados, 0 falhas**.
+  - "Média": nitidez com 0 erros e 3 incertas; olhos com 1 erro e 1 incerto, em 35 fotos.
+- Defeito achado e corrigido: um rosto grande e tremido passava como nítido. A faixa dos olhos virou a segunda
+  medida.
+
+## O que a Etapa 11 entregou (D-44)
+- `spikes/s38_rostos_olhos.py`, `spikes/s39_nitidez.py` e `spikes/s40_triagem_prototipo.py`. Nenhum código de `src/`
+  mudou. Os modelos e os rótulos ficaram na pasta temporária, fora do projeto.
+- Métodos escolhidos:
+  - Rosto: YuNet, depois Face Mesh V2.
+  - Olhos: eyeBlink do modelo de expressões do MediaPipe.
+  - Nitidez: medida de Crete no rosto; sem rosto, laplaciano p90 a 640 px.
+  - Sem rosto, olhos = "N/A".
+- Protótipo em 30 fotos:
+  - Nitidez certa em **26 de 27**. O erro foi uma foto noturna tremida com pontos de luz.
+  - Olhos certos em **14 de 15**. O erro foi um rosto de olhos semicerrados com nota baixa.
+  - Mediana de **0,18 s** por foto (máximo 0,77 s). Memória: 40 MB antes dos modelos, pico de **141 MB**.
+- `.gitignore`: `fotos_treinamento/` e `prints/`.
 
 ## O que a Etapa 10 entregou
 - Instalador, ZIP portátil e SHA-256 (`tools/montar_distribuicao.py`, `packaging/instalador.iss`).
@@ -127,11 +193,13 @@ autorização do usuário). O arquivo `AeroRAW Converter.rar` em `%LOCALAPPDATA%
 - Caminhos acima de 259 caracteres não são suportados (só avisados) (D-37).
 - Data de captura danificada no CR2 pode ser "consertada" de outro jeito pelo ExifTool (D-37).
 - Referências de regressão valem para este ambiente (LibRaw 0.22.2, NumPy 2.5.5).
-- Sem controle de versão local: a pasta não é um repositório git (o usuário faz os commits).
+- A pasta é um repositório git, mas os commits são do usuário (nunca do Claude).
 - Executável e instalador sem assinatura digital: o SmartScreen avisa na primeira execução.
+- Triagem: limites calibrados em 35 fotos, de uma câmera só, com 5 rostos borrados. A folga da faixa dos olhos é
+  estreita; olho semicerrado pode sair como aberto (D-44).
 
 ## Próxima ação
-Usuário: fazer o commit. Não há etapa planejada depois da 10; qualquer trabalho novo precisa de pedido.
+Aguardar a autorização do usuário para a **Etapa 16 — Auditoria e versão 1.1.0** (Claude Opus 5.5, esforço alto).
 
 ## Como retomar
 1. `python -m venv .venv` e `.venv\Scripts\python -m pip install -r requirements-dev.txt`

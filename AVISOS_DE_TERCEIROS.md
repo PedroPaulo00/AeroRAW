@@ -17,6 +17,8 @@ modificado. No programa instalado, os textos completos ficam na pasta `licencas`
 | Python (com OpenSSL, SQLite, libffi, zlib e outras) | 3.12 | linguagem | PSF License e outras | `Python/` | https://www.python.org/downloads/source/ |
 | PyInstaller (inicializador do executável) | 6.22.3 | empacotamento | GPL-2.0 com exceção que permite distribuir sob qualquer licença | `PyInstaller/` | https://github.com/pyinstaller/pyinstaller |
 | Compact ICC Profiles | — | perfis de cor incorporados ao PNG | CC0-1.0 | (domínio público) | https://github.com/saucecontrol/Compact-ICC-Profiles |
+| YuNet (detector de rostos, OpenCV Zoo), © 2020 Shiqi Yu | 2023mar | triagem: achar rostos | MIT | `YuNet/` | https://huggingface.co/opencv/face_detection_yunet |
+| Google MediaPipe Face Mesh V2 e Blendshape V2 (do `face_landmarker.task`) | float16, 2023 | triagem: pontos do rosto e olhos fechados | Apache-2.0 | `MediaPipe/` | https://github.com/google-ai-edge/mediapipe |
 | Bibliotecas de execução do Visual C++ | — | usadas pelos componentes acima | termos de redistribuição da Microsoft | — | — |
 
 ## Sobre as bibliotecas LGPL (Qt, PySide6 e LibRaw)
@@ -28,5 +30,10 @@ O código-fonte das versões incluídas está nos endereços da tabela.
 O ExifTool é um programa separado, executado pelo AeroRAW e redistribuído sem alteração, em
 `_internal\vendor\exiftool`. As licenças do Perl que o acompanha estão em
 `_internal\vendor\exiftool\exiftool_files`.
+
+## Modelos de rosto (triagem)
+Três arquivos de modelo, redistribuídos sem alteração em `_internal\aeroraw\resources\modelos`, com a origem e o
+SHA-256 de cada um em `LEIA-ME.md`. Rodam dentro do programa, pelo OpenCV, sem internet. Servem só para sugerir
+fotos borradas ou de olhos fechados: não identificam pessoas e nada é guardado sobre os rostos.
 
 O executável não inclui nenhuma fonte tipográfica: a interface usa a Segoe UI do próprio Windows.

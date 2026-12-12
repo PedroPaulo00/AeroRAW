@@ -97,6 +97,62 @@ def converter_sob_auditoria(cr2: str, destino: str):
     return eventos, r.caminho_png
 
 
+def triar_sob_auditoria(caminhos: list[str]):
+    """Triagem (D-44) com um gancho de auditoria NESTE processo (o de trabalho): devolve os eventos e o resultado.
+
+    A triagem não usa rede nem inicia programa algum (nem o ExifTool). Quem chama descarta o processo.
+    """
+    import sys
+
+    from aeroraw.jobs.triagem import analisar_fotos
+
+    eventos = []
+
+    def gancho(evento, args):
+        if evento.startswith(EVENTOS_VIGIADOS):
+            eventos.append(registro_evento(evento, args))
+
+    sys.addaudithook(gancho)
+    return eventos, analisar_fotos(caminhos)
+
+
+def triar_com_linhas(linhas: int, caminhos: list[str]):
+    """Triagem com o OpenCV limitado a ``linhas`` linhas de execução (o resultado não pode depender disso)."""
+    import cv2
+
+    from aeroraw.jobs.triagem import analisar_fotos
+
+    cv2.setNumThreads(linhas)
+    return analisar_fotos(caminhos)
+
+
+def avaliar_sob_auditoria(caminho: str, opcoes):
+    """Avaliação por IA (D-46) com um gancho de auditoria NESTE processo: eventos (com o endereço) e resultado.
+
+    Quem chama descarta o processo. ``salvar=False``: o teste não grava na pasta de dados.
+    """
+    import sys
+
+    from aeroraw.core.errors import IADesativada
+    from aeroraw.jobs.avaliacao import OpcoesIA, avaliar_foto
+
+    eventos = []
+
+    def gancho(evento, args):
+        if evento.startswith(EVENTOS_VIGIADOS):
+            eventos.append(registro_evento(evento, args))
+
+    sys.addaudithook(gancho)
+    try:
+        avaliar_foto(caminho, OpcoesIA(modelo=opcoes.modelo, endereco=opcoes.endereco), salvar=False)
+    except IADesativada:
+        desligada = list(eventos)  # o que aconteceu com a avaliação desligada
+    else:
+        raise AssertionError("desligada deveria recusar")
+    avaliacao = avaliar_foto(caminho, opcoes, salvar=False)
+    return desligada, eventos, avaliacao
+
+
 _PRESOS = []  # mantém o ExifTool vivo (e com a entrada aberta) enquanto o processo existir
 
 

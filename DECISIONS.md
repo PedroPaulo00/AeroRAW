@@ -796,6 +796,239 @@ Reformulação pedida pelo usuário, com `aero-ui-kit/` como referência **visua
 
 ---
 
+## D-44 — Triagem técnica: métodos, modelos e limites — Aceita (Etapas 11 e 12)
+Medido com `spikes/s38_rostos_olhos.py`, `s39_nitidez.py` e `s40_triagem_prototipo.py` em 30 fotos: 19 do usuário
+(`fotos_treinamento/`, locais, uma só câmera) e as 11 do acervo CC0. Os rótulos visuais ficaram fora do projeto.
+A Etapa 12 implementou a triagem (`aeroraw/triagem/`, `jobs/triagem.py`). As mudanças em relação à proposta da
+Etapa 11 estão no bloco **"Etapa 12"** no fim desta decisão; quando houver conflito, vale o que está lá.
+
+- **Escopo (decisão do usuário, antes da Etapa 11):** sem nuvem. Ficam a triagem offline e, nas Etapas 14 e 15, só a IA
+  local (localhost).
+- **Fonte:** a prévia JPEG da câmera, por `jobs/previa.previa_camera(caminho, 2592)`, só para ANALISAR (nunca para
+  converter). Com 1280, a redução por blocos de `previa.reduzir` levava cerca de 0,22 s e entregava 864 px. Com 2592
+  a decodificação reduzida pela metade já cabe, e leva cerca de 0,09 s. As reduções seguintes são por
+  `cv2.resize(INTER_AREA)`.
+- **Rostos:** detector YuNet (`cv2.FaceDetectorYN`, já incluído no opencv-python-headless) a 1280 px. Depois,
+  Face Mesh V2 (478 pontos) em cada rosto, por `cv2.dnn`. Isso não traz dependência nova de Python.
+  - O recorte para a malha sai da imagem de **1280 px**, não da prévia. O `warpAffine` não filtra na redução, e o
+    serrilhado fazia a malha perder rostos.
+  - **Lado do recorte = 1,4 × a caixa do YuNet** e girado pela linha dos olhos. Com 1,5 a malha perdia o rosto
+    da IMG_6773. Presença por margem: 1,3→1,00, 1,4→1,00, 1,5→0,55, 1,7→0,30, 2,0→0,00.
+  - Só conta rosto com **presença da malha ≥ 0,9**: isso eliminou os falsos positivos do YuNet (lâmpada, tambor,
+    tatuagem). Também é preciso ter **≥ 40 px entre os olhos** na prévia de 2592.
+  - Rostos **relevantes** são o maior e os que têm pelo menos 60% do tamanho dele. A plateia desfocada fica de fora.
+  - Segunda passada da malha, com o recorte refeito pelos pontos como faz o MediaPipe: testada e **recusada**. Não
+    estabilizou a nota de piscar e fez a malha perder dois rostos.
+- **Olhos fechados:** média de eyeBlinkLeft/Right do modelo de expressões do MediaPipe (52 notas; entrada: 146
+  pontos da malha, em pixels). A foto é marcada se **qualquer** rosto relevante passar do limite. Sem rosto relevante,
+  o resultado é **"N/A"**, sem penalizar.
+  - O EAR (Soukupová e Čech, 2016) foi recusado: separou pior (um olho fechado mediu 0,216 e abertos começam em
+    0,217) e não tem sentido para o olho mais distante num rosto de perfil.
+- **Nitidez:**
+  - Com rosto relevante, usa a medida de **Crete et al. (2007)** no miolo do maior rosto, numa escala fixa
+    (40 px entre os olhos). Ela não depende da textura: pele lisa em foco deu 0,425, e o laplaciano simples
+    confundia pele lisa com borrão.
+  - Sem rosto, usa a **variância do laplaciano por blocos 8×8 a 640 px (percentil 90)**, depois de um
+    GaussianBlur σ=0,8.
+  - Crete por blocos na imagem inteira foi instável e ficou recusado.
+- **Limites propostos ("Média"):** Crete < 0,345 = borrada; laplaciano p90 < 40 = borrada; piscar ≥ 0,25 = olhos
+  fechados. As outras sensibilidades estão no QUALITY_REPORT (Etapa 11).
+  - Atenção: os limites foram calibrados nos mesmos dados avaliados, e a folga é estreita. Com rosto, a nítida mais
+    baixa deu 0,354 e a borrada mais alta deu 0,318.
+  - Proposta para a Etapa 12: uma faixa "incerta" perto de cada limite, em vez de forçar sim ou não.
+- **Modelos** (cerca de 6,0 MiB no total; vão para `src/aeroraw/resources/` na Etapa 12):
+
+  | Arquivo | Bytes | SHA-256 | Licença / origem |
+  |---|---|---|---|
+  | `face_detection_yunet_2023mar.onnx` | 232.589 | `8f2383e4…2552fa4` | MIT, © 2020 Shiqi Yu; huggingface.co/opencv/face_detection_yunet |
+  | `face_landmarks.onnx` (Face Mesh V2) | 4.920.979 | `d16e5a55…1e3e9` | Apache-2.0; conversão do MediaPipe por terceiro (huggingface fernandotonon/QtMeshEditor-facemesh-onnx) |
+  | `face_blendshapes.onnx` | 1.094.706 | `37cf54d3…c66` | Apache-2.0 (NOTICE: conversão do Google MediaPipe Face Landmarker); fernandotonon/QtMeshEditor-models |
+
+  SHA-256 completos: `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`,
+  `d16e5a55e6a480284d468ee32469692464049518c311662ab3956681de31e3e9`,
+  `37cf54d3ccf671f8936427437a1a0b627799e16f20439de3cc35aa189ad40c66`.
+- **Pendências para a Etapa 12** (todas resolvidas, ver o bloco "Etapa 12"; as conversões ONNX acima saíram):
+  - Conferir a paridade das duas conversões de terceiros contra o `mediapipe` oficial, num ambiente temporário
+    fora do projeto. A página oficial do Google não informa a licença do `.task`; o Apache-2.0 vem do repositório
+    do MediaPipe e do NOTICE do conversor.
+  - Registrar a licença e o NOTICE em `AVISOS_DE_TERCEIROS.md` e em `montar_distribuicao._licencas`.
+  - Conferir no executável empacotado que `cv2.dnn` e o `FaceDetectorYN` funcionam.
+  - Cobrir a triagem com o gancho de auditoria de rede (D-37).
+- **PNG já convertido** (o prompt pede suporte opcional): ainda não medido. A nitidez de origem é outra (sem a
+  nitidez da câmera) e decodificar um PNG de 16 bits é lento. **Decisão do usuário (Etapa 12):** fica para depois,
+  com calibração própria.
+
+### Etapa 12 — o que mudou na implementação
+- **Modelos oficiais do Google em vez das conversões ONNX de terceiros.** O OpenCV 5.1 do projeto lê os `.tflite`
+  pelo `cv2.dnn.readNetFromTFLite`. Paridade medida em ambiente temporário (mediapipe 1.4.0, fora do projeto), nas
+  fotos do usuário: 46 rostos na comparação ONNX × TFLite e 17 rostos achados pelo MediaPipe oficial:
+  - Malha, ONNX × TFLite oficial com o mesmo recorte: diferença máxima de 0,0007 px (em 256).
+  - Expressões, ONNX × TFLite com a mesma entrada: diferença < 0,00001.
+  - Expressões com os pontos do MediaPipe oficial × as do próprio MediaPipe: diferença máxima de 0,00001.
+  - Ponta a ponta, as diferenças vêm só do recorte, porque o detector do MediaPipe é outro. O MediaPipe oficial,
+    com o mesmo limite, acharia 5 de 7 fotos de olhos fechados; o AeroRAW acha 6 de 7.
+
+  Os modelos oficiais são menores e saem da fonte original: 3,6 MiB em vez de 6,0. Custam cerca de 5 ms a mais
+  por rosto (malha: 9,9 ms contra 4,3 ms no ONNX). As conversões ONNX ficaram de fora.
+- **Licença confirmada nas fichas oficiais** (PDFs em storage.googleapis.com/mediapipe-assets, idênticos aos do
+  espelho litert-community): Face Mesh V2 e Blendshape V2 dizem "LICENSED UNDER Apache License, Version 2.0".
+  - Usos fora do escopo, segundo as fichas: decisões críticas para a vida humana, e reconhecimento ou
+    identificação. A triagem só sugere fotos para revisar.
+- **Modelos em `resources/modelos/`**, com origem, SHA-256 e licenças em `LEIA-ME.md`:
+
+  | Arquivo | Bytes | SHA-256 |
+  |---|---|---|
+  | `face_detection_yunet_2023mar.onnx` | 232.589 | `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4` |
+  | `face_landmarks_detector.tflite` | 2.553.590 | `c7d54204ce0448474c7f3fa9af494787c0965cbdd6f20fc72867e43046bd43d5` |
+  | `face_blendshapes.tflite` | 955.312 | `4f36dded049db18d76048567439b2a7f58f1daabc00d78bfe8f3ad396a2d2082` |
+
+- **Carga pelos bytes, conferidos pelo SHA-256** (`triagem/modelos.py`). Há duas razões:
+  - O OpenCV do Windows não abre caminho com acentos. Medido: os dois importadores falham em
+    `...\Usuário João\...`, e o programa instalado fica na pasta do usuário.
+  - O arquivo conferido é o mesmo que é usado.
+
+  Modelo ausente ou alterado dá `ModeloIndisponivel` e o pedido inteiro falha; a conversão continua.
+- **Prévia sem `previa_camera`.** `jobs/triagem.imagem_da_camera` lê o tamanho do JPEG no cabeçalho e decodifica
+  com a maior redução do próprio JPEG (1, 2, 4 ou 8) que ainda deixa pelo menos 2592 px. Prévias de 3456 px (350D,
+  60D, 7D) são decodificadas inteiras: reduzi-las à metade, como o s40 fazia, perderia detalhe. Para as fotos do
+  usuário (5184 px) o resultado é o mesmo do s40. Foto sem prévia JPEG dá `TriagemIndisponivel`.
+- **Segunda medida de nitidez no rosto: a faixa dos olhos** (`medidas.faixa_dos_olhos`).
+  - **Defeito achado:** uma foto de `tests/corpus_usuario` tem um rosto grande (229 px entre os olhos) e tremido
+    que o Crete do miolo dava como nítido (0,409). A redução de quase 6× até 40 px apaga um tremido de poucos
+    pixels.
+  - **Escalas testadas:** medir o miolo na escala original, a 60 ou a 80 px não resolve. A nítida mais baixa e a
+    borrada mais alta se cruzam em todas.
+  - **A faixa dos olhos e sobrancelhas** (pontos da malha), na mesma escala de 40 px, separa todas as borradas da
+    amostra. A folga é mínima: borrada até 0,360, nítida a partir de 0,368.
+  - **Regra adotada:** a foto é **borrada** se o miolo OU a faixa ficar abaixo do limite de baixo, e **nítida**
+    só se os dois passarem do de cima.
+- **Faixa "incerta"** em cada medida, e três sensibilidades (`triagem/resultado.LIMITES`):
+
+  | | Crete do miolo | Crete dos olhos | Laplaciano (sem rosto) | Piscar |
+  |---|---|---|---|---|
+  | Baixa | 0,29–0,32 | 0,30–0,34 | 20–30 | 0,30–0,40 |
+  | Média | 0,33–0,35 | 0,33–0,37 | 35–70 | 0,22–0,28 |
+  | Alta | 0,345–0,37 | 0,35–0,39 | 50–100 | 0,18–0,24 |
+
+  Abaixo da faixa, borrada (ou olhos abertos); acima, nítida (ou fechados); dentro, incerta. Com rostos, olhos
+  "fechados" basta em um rosto relevante; "incerto" vale só se nenhum estiver fechado. A nota de 0 a 100 é para
+  mostrar e ordenar: 50 fica no meio da faixa da Média e usa a pior das duas medidas do rosto.
+- **Medir uma vez e classificar à parte:** as medidas (`MedidasTriagem`) não dependem da sensibilidade. Trocar a
+  sensibilidade só reclassifica. `triagem/resultado.py` não importa OpenCV nem NumPy (teste), para a interface
+  poder usá-lo. `METODO` sobe quando uma medida muda, para invalidar resultados guardados.
+- **Processo de trabalho:** `jobs/triagem.analisar_fotos(caminhos)` devolve (medidas, erro) por foto, como
+  `itens_da_lista`.
+  - O lote inteiro fica num trecho `progresso.encerravel`, porque não grava nada, e o cancelamento encerra na
+    hora.
+  - O progresso vai na etapa "triagem".
+  - O resultado não muda com o número de linhas de execução do OpenCV (teste com 1 e 4) nem entre processos.
+- **Calibração futura:** `tools/avaliar_triagem.py --rotulos R.json PASTAS` mede acerto, incertas, tempo e
+  memória nas três sensibilidades. Os rótulos ficam fora do projeto.
+
+---
+
+## D-45 — Triagem na tela — Aceita (Etapa 13)
+
+**Onde fica.** No painel das fotos, sem janela nova. O botão "Analisar" (Ctrl+Shift+A) fica no título da lista. O
+filtro, a sensibilidade e "Converter aprovadas" só aparecem depois de a triagem ser usada, para não pesar a tela de
+quem só converte. As decisões estão em `ui/triagem_na_tela.py`; a aparência, em `ui/partes.py`.
+
+**Aprovada.** É a foto que entra em "Converter aprovadas". A sugestão do programa só tira o que ele tem certeza de
+que está ruim: borrada ou de olhos fechados. A duvidosa continua aprovada e aparece como "Revisar". Converter uma
+foto a mais custa tempo; deixar uma boa de fora sem avisar é pior. A foto analisada que não pôde ser julgada (sem
+prévia) também fica. A foto sem análise não entra, e o programa diz quantas ficaram de fora. Arquivo inválido
+nunca é aprovado.
+
+**Marca do usuário.** A caixa no canto da miniatura, a tecla Espaço ou o menu do botão direito. A marca vale mais
+que a sugestão e não muda com a sensibilidade. "Usar a sugestão do programa" a apaga. As marcas e as análises não
+são gravadas em disco: valem enquanto o programa está aberto.
+
+**Filtros.** Todas, Nítidas, Borradas, Olhos fechados e Aprovadas. O `PROMPT_NOVAS_FUNCIONALIDADES.md` chamava o
+último de "Selecionadas", mas "selecionada" já é a linha marcada na lista, com um botão "Converter N selecionadas"
+na doca. Dois sentidos para a mesma palavra levariam a converter o conjunto errado. "Borradas" e "Olhos fechados"
+incluem os casos duvidosos. O que o filtro esconde sai da seleção: remover e "Converter selecionada" nunca alcançam
+o que não está à vista. "Converter todas" continua sendo a lista inteira.
+
+**Análise.** Canal próprio (`Canal("triagem")`), em grupos de 4 fotos, um grupo por vez. O andamento avança e o
+"Cancelar" da doca vale de imediato: o grupo em curso termina sozinho e o resultado dele é descartado. A leitura
+da lista e a prévia não esperam. Se um grupo falha (processo caiu ou demorou demais), as fotos dele são refeitas
+uma a uma. Análise e conversão não rodam juntas, para não somar memória.
+
+**Importação leve.** A interface importa `jobs/triagem.py` para enviar a função ao processo de trabalho. Por isso o
+OpenCV passou a ser importado dentro das funções: o processo da janela não o carrega.
+
+---
+
+## D-46 — Avaliação por IA local — Aceita (Etapa 14)
+
+**Só este computador.** A nuvem saiu do plano (decisão do usuário). `ia/endereco` aceita apenas `http` para
+`localhost`, `127.0.0.1` ou `::1`, sem usuário, consulta ou caminho além de `/v1`. A conexão é feita sempre ao
+endereço literal de retorno: do texto do usuário só se aproveita a porta. O `localhost` não passa pela resolução de
+nomes. `http.client` não usa o proxy do sistema nem segue redirecionamentos.
+
+**Um endereço local não garante processamento local.** A documentação do Ollama (lida em 12/12/2026) diz que
+modelos com o sufixo `:cloud` são repassados pelo servidor local ao ollama.com, pelo mesmo endereço. Por isso,
+imediatamente antes de cada envio, `cliente.exigir_local` identifica o servidor de novo e confere o modelo:
+
+- recusa nome terminado em `:cloud` ou `-cloud`;
+- no Ollama, exige o modelo em `/api/tags` e `/api/show` sem `remote_model` nem `remote_host`, e a capacidade
+  `vision` quando há imagem;
+- se um pedaço da resposta vier marcado como remoto, interrompe;
+- na dúvida, não envia.
+
+Num servidor apenas compatível com a API da OpenAI só há o nome para conferir. É uma limitação.
+
+**O que é enviado.** A prévia JPEG da câmera, girada, reduzida a 1024 px no lado maior e gravada de novo em JPEG
+(qualidade 90), sem EXIF, sem o nome do arquivo. A comparação de várias fotos envia só texto (nomes e avaliações).
+O CR2 só é lido.
+
+**Raciocínio desligado.** Modelos que "pensam" antes de responder gastavam todo o limite de tokens sem produzir a
+avaliação. No Ollama vai `think: false`; nos compatíveis, `reasoning_effort: "none"`, repetido sem o campo se o
+servidor responder 400 (medido no `/v1` do Ollama com `qwen3.5:4b`).
+
+**Instruções e formato.** O texto de sistema é a cópia exata do bloco do `PROMPT_NOVAS_FUNCIONALIDADES.md`. A
+resposta é pedida num esquema JSON (`format` no Ollama, `response_format` nos compatíveis), com temperatura 0.
+Mesmo assim ela é tratada como dado de fora: lida por `resultado.interpretar`, com limites de tamanho, notas de 0 a
+10 e pelo menos 3 critérios com nota. Resposta cortada, incompleta ou fora do formato vira erro com mensagem clara,
+nunca uma avaliação pela metade.
+
+**Nota geral.** É calculada pelo programa, pelos pesos do pedido (25, 20, 15, 20, 10, 10), e não pelo modelo.
+Critério sem nota redistribui o peso. O ranking também é do programa; o modelo só comenta.
+
+**Desligada por padrão.** Com `ia_ativada` falso, nem a foto é lida nem há conexão. O cliente de rede e o OpenCV
+só são importados dentro das funções: o processo da janela não os carrega.
+
+**Cancelamento.** A geração pode levar minutos e roda num trecho encerrável: cancelar mata o processo de trabalho e
+a conexão fecha junto. Nada é gravado dentro desse trecho.
+
+**Onde fica o resultado.** `%LOCALAPPDATA%\AeroRAW\avaliacoes\<SHA-256 do CR2>.json`, gravação atômica. O arquivo
+pode ser alterado por fora, então é lido como dado não confiável: inválido ou grande demais vira aviso. A nota geral
+não é gravada; é recalculada na leitura.
+
+---
+
+## D-47 — IA local na tela — Aceita (Etapa 15)
+
+**O AeroRAW não traz nem baixa a IA** (decisão do usuário, 12/12/2026): quem quiser instala o Ollama e um modelo. A
+janela detecta se há servidor e, se não houver, explica o que instalar, o tamanho e o tempo. Embutir um motor
+levaria o pacote para além do limite de 2 GB por arquivo das Releases; baixar pelo programa exigiria internet.
+
+**Janela própria**, "Avaliação por IA", aberta por "Avaliar" (Ctrl+Shift+I) com as fotos selecionadas. A lista
+principal não muda. Ela fica por cima da janela principal, então IA, conversão e triagem nunca disputam memória; o
+preço é não poder converter durante uma avaliação longa. Ordenar e filtrar pela nota ficam nela.
+
+**Sem pedir, nada.** Desligada, a janela só lê as avaliações já guardadas. Ligar é a caixa "Usar a IA deste
+computador", lembrada nas configurações. Acima de 3 fotos, o tempo previsto é perguntado antes.
+
+**Uma foto por vez, canal próprio.** Cancelar ou fechar descarta o canal e o processo; a conexão fecha e o servidor
+para de gerar. Erro de uma foto marca a linha e segue; erro do servidor ou do modelo para tudo. O andamento mostra a
+foto, a contagem e o tempo decorrido: o modelo não informa quanto falta.
+
+**Texto do modelo é texto puro** em todos os rótulos. A tabela de critérios é uma grade de rótulos (a
+`QTableWidget` cortava as observações).
+
+---
+
 ## Licenças verificadas (metadados instalados, 2026-12-07)
 | Componente | Versão | Licença | Observação |
 |---|---|---|---|
@@ -807,6 +1040,8 @@ Reformulação pedida pelo usuário, com `aero-ui-kit/` como referência **visua
 | psutil | 7.2.2 | BSD-3 | |
 | ExifTool | 13.66 | Artistic ou GPL | programa separado, redistribuído sem alteração |
 | Compact ICC Profiles | — | CC0-1.0 | |
+| YuNet (OpenCV Zoo) | 2023mar | MIT (© 2020 Shiqi Yu) | triagem; texto em `resources/modelos` (Etapa 12) |
+| MediaPipe Face Mesh V2 e Blendshape V2 | `face_landmarker.task` float16 | Apache-2.0 (fichas oficiais) | triagem; conferido em 2026-12-12 |
 | pytest (dev) | 9.2.0 | MIT | não distribuído |
 | Pillow (dev) | 13.0.0 | MIT-CMU | não distribuído |
 | Segoe UI | sistema | Microsoft | não redistribuída (já existe no Windows) |

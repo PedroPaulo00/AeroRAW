@@ -22,7 +22,7 @@ MATERIAL = {
     "remover": orbes.OBSIDIANA, "comparar": orbes.OBSIDIANA, "relatorio": orbes.OBSIDIANA,
     "historico": orbes.OBSIDIANA, "espera": orbes.OBSIDIANA, "menu": orbes.OBSIDIANA,
     "opcoes": orbes.OBSIDIANA, "lua": orbes.OBSIDIANA, "sol": orbes.OBSIDIANA, "sobre": orbes.SAFIRA,
-    "pergunta": orbes.AMBAR,
+    "pergunta": orbes.AMBAR, "analisar": orbes.OBSIDIANA, "avaliar": orbes.OBSIDIANA,
 }
 _VERMELHO = "#C0392B"
 _TAMANHOS = (16, 20, 24, 32, 48, 64, 96)  # o ícone é desenhado em cada tamanho, não reduzido de um só

@@ -456,15 +456,19 @@ _COMPONENTES = (
     ("Qt e PySide6", "interface", "LGPL 3.0"),
     ("ExifTool, de Phil Harvey", "metadados", "Artistic ou GPL"),
     ("NumPy", "cálculo", "BSD"),
-    ("OpenCV e libpng", "conferência do PNG", "Apache 2.0; libpng"),
+    ("OpenCV e libpng", "conferência e triagem", "Apache 2.0; libpng"),
     ("psutil", "memória disponível", "BSD"),
     ("Compact ICC Profiles", "perfis de cor", "CC0"),
+    ("YuNet, do OpenCV Zoo", "rostos na triagem", "MIT"),
+    ("MediaPipe, do Google", "olhos na triagem", "Apache 2.0"),
 )
 AUTORIA = "© 2026 Pedro Paulo de Lima. Programa livre, sob a licença MIT."
 ATALHOS = (
     ("Ctrl+O", "Escolher fotos"), ("Ctrl+Shift+O", "Escolher uma pasta"), ("Del", "Tirar da lista"),
     ("Ctrl+Enter", "Converter as selecionadas"), ("Ctrl+Shift+Enter", "Converter todas"),
     ("Ctrl+T", "Tema claro ou escuro"), ("F10", "Menu do programa"),
+    ("Ctrl+Shift+A", "Analisar as fotos (triagem)"), ("Ctrl+Shift+I", "Avaliar com IA local"),
+    ("Espaço", "Na lista: aprovar ou tirar das aprovadas"),
 )
 
 
@@ -476,7 +480,8 @@ class DialogoSobre(JanelaAuxiliar):
         _, subtitulo = self.cabecalho("app", NOME_DO_PROGRAMA, f"Versão {__version__}")
         subtitulo.setProperty("fraco", True)
         texto = QLabel("Converte fotos Canon CR2 em PNG de 16 bits por canal, sem ajustes automáticos. Tudo acontece "
-                       "neste computador: o programa não usa a internet e não envia nada.")
+                       "neste computador: o programa não usa a internet e não envia nada. A avaliação por IA é opcional e "
+                       "usa um programa de IA deste computador.")
         texto.setWordWrap(True)
         self.corpo.addWidget(texto)
         autoria = QLabel(AUTORIA)

@@ -48,6 +48,18 @@ def _comparar(p: QPainter) -> None:
     p.drawRoundedRect(QRectF(13.5, 5, 7.5, 14), 1.2, 1.2)
 
 
+def _analisar(p: QPainter) -> None:
+    """Lupa."""
+    p.drawEllipse(_P(10.5, 10.5), 6.2, 6.2)
+    p.drawLine(_P(15.4, 15.4), _P(20, 20))
+
+
+def _avaliar(p: QPainter) -> None:
+    """Estrela."""
+    p.drawPolygon([_P(12, 3.5), _P(14.4, 9), _P(20.4, 9.6), _P(15.9, 13.6), _P(17.2, 19.6), _P(12, 16.4),
+                   _P(6.8, 19.6), _P(8.1, 13.6), _P(3.6, 9.6), _P(9.6, 9)])
+
+
 def _relatorio(p: QPainter) -> None:
     p.drawRoundedRect(QRectF(5, 3, 14, 18), 1.6, 1.6)
     p.drawPolyline([_P(8.4, 12.2), _P(11, 15), _P(15.6, 9)])
@@ -126,7 +138,8 @@ SIMBOLOS = {
     "foto": _foto, "adicionar": _adicionar, "remover": _remover, "pasta": _pasta, "converter": _seta,
     "comparar": _comparar, "relatorio": _relatorio, "historico": _historico, "cancelar": _cancelar,
     "erro": _cancelar, "ok": _ok, "espera": _espera, "aviso": _aviso, "menu": _menu,
-    "opcoes": _opcoes, "lua": _lua, "sol": _sol, "sobre": _sobre, "pergunta": _pergunta,
+    "opcoes": _opcoes, "lua": _lua, "sol": _sol, "sobre": _sobre, "pergunta": _pergunta, "analisar": _analisar,
+    "avaliar": _avaliar,
 }
 
 

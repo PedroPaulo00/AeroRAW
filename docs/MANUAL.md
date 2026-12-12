@@ -60,6 +60,55 @@ abra o arquivo.
 A imagem grande que aparece na janela é a miniatura que a câmera guardou dentro do CR2. Ela serve só
 para você reconhecer a foto; a conversão usa os dados do sensor.
 
+## Achar fotos borradas e de olhos fechados (a partir da versão 1.1.0)
+A triagem ajuda a separar as fotos antes de converter. Ela é opcional, roda neste computador, sem internet, e não
+altera nenhum arquivo.
+
+1. Adicione as fotos e clique em **"Analisar"**, no alto da lista (ou Ctrl+Shift+A). Cada foto leva uma fração de
+   segundo. "Cancelar" interrompe; o que já foi analisado fica.
+2. Cada foto ganha uma linha na lista: **Nítida**, **Borrada** ou **Revisar foco**, e o aviso sobre os olhos quando
+   houver. Selecione a foto para ver a nota de nitidez, de 0 a 100.
+3. As fotos com a caixa marcada são as **aprovadas**. O programa desmarca só as que ele considera borradas ou de
+   olhos fechados. Para mudar, clique na caixa, aperte **Espaço** (vale para várias selecionadas) ou use o botão
+   direito.
+4. Clique em **"Converter aprovadas"**. "Converter todas" continua convertendo a lista inteira.
+
+O filtro acima da lista mostra só as nítidas, as borradas, as de olhos fechados ou as aprovadas. "Borradas" e
+"Olhos fechados" incluem os casos duvidosos, para você conferir. A **sensibilidade** (baixa, média ou alta) muda
+o rigor na hora, sem analisar de novo; o que você marcou à mão não muda.
+
+**Confira antes de descartar qualquer foto.** A análise usa a prévia pequena que a câmera grava no CR2 e erra às
+vezes. Ela foi ajustada com poucas fotos, de uma só câmera. Fotos noturnas tremidas, olhos semicerrados e rostos
+de perfil são os casos mais difíceis. Sem nenhum rosto na foto, os olhos não entram na conta. As análises e as
+marcas não são guardadas: ao fechar o programa, elas se perdem.
+
+## Avaliação por IA (opcional, a partir da versão 1.1.0)
+Um modelo de inteligência artificial **do seu computador** olha a prévia da foto e dá notas de 0 a 10 por critério,
+um ponto forte, o que mais limita e uma sugestão. É uma opinião de máquina: use como segunda leitura, não como
+verdade. Vem **desligada**, e o resto do programa não depende dela.
+
+**O que instalar (uma vez).** O AeroRAW não traz o programa de IA.
+1. O Ollama, gratuito, de ollama.com (cerca de 2 GB).
+2. Um modelo que enxergue imagens. No Prompt de Comando: `ollama pull qwen3.5:4b` (cerca de 3,3 GB; é o modelo
+   com que o AeroRAW foi testado).
+
+Conte com uns 4 GB de memória livre e **2 a 3 minutos por foto** sem placa de vídeo dedicada. O Ollama passa a
+iniciar junto com o Windows e a se atualizar sozinho; a inicialização pode ser desligada no Gerenciador de Tarefas,
+em "Aplicativos de inicialização".
+
+**Como usar.**
+1. Selecione as fotos na lista (Ctrl+A para todas) e clique em **"Avaliar"** (ou Ctrl+Shift+I).
+2. Marque **"Usar a IA deste computador"**. Escolha o modelo e, se quiser, a finalidade (portfólio, Instagram,
+   impressão, anúncio ou recordação).
+3. Clique em **"Avaliar"**. Dá para cancelar; o que já foi avaliado fica guardado e reaparece da próxima vez.
+4. Ordene ou filtre pela nota. "Comparar em texto" pede um comentário sobre as fotos já avaliadas; "Avaliar de
+   novo" refaz as marcadas.
+
+Enquanto a janela da avaliação está aberta, não há conversão nem análise: assim não falta memória.
+
+**Privacidade.** A foto não sai do computador. O que vai para o programa de IA é uma cópia reduzida da prévia, sem os
+dados da câmera e sem o nome do arquivo. Modelos "na nuvem" do Ollama são recusados.
+
 ## Depois de converter
 - **Destino**: abre a pasta onde o PNG foi salvo.
 - **Relatório**: mostra os detalhes técnicos da conversão e cada conferência que foi feita.
@@ -95,6 +144,9 @@ recomendado é 1.
 | Del | Tirar da lista (não apaga o arquivo) |
 | Ctrl+Enter | Converter as selecionadas |
 | Ctrl+Shift+Enter | Converter todas |
+| Ctrl+Shift+A | Analisar as fotos (triagem) |
+| Ctrl+Shift+I | Avaliar com IA local |
+| Espaço | Na lista: aprovar ou tirar das aprovadas |
 | Ctrl+T | Tema claro ou escuro |
 | F10 | Menu do programa |
 
@@ -115,7 +167,8 @@ Feche outros programas e mantenha "Fotos ao mesmo tempo" em 1. Como último recu
 pouca memória (lento)".
 
 **O programa envia alguma coisa pela internet?**
-Não. Ele não usa a internet, não coleta dados e não inicia junto com o Windows.
+Não. Ele não usa a internet, não coleta dados e não inicia junto com o Windows. A avaliação por IA, se você ligar,
+conversa só com um programa deste computador.
 
 ## Onde ficam as configurações e o histórico
 Em `%LOCALAPPDATA%\AeroRAW` (cole esse endereço na barra do Explorador de Arquivos). Ali estão as

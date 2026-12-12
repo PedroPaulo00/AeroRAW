@@ -363,6 +363,7 @@ def test_sobre_mostra_versao_atalhos_reais_e_abre_os_registros(janela):
     licenca = (Path(__file__).parents[2] / "LICENSE").read_text(encoding="utf-8")
     assert "MIT License" in licenca and "Copyright (c) 2026 Pedro Paulo de Lima" in licenca
     existentes = {a.shortcut().toString().replace("Return", "Enter") for a in janela.actions()}
+    existentes.add("Espaço")  # tratado pela própria lista (test_triagem_tela confere)
     assert {atalho for atalho, _ in dialogos.ATALHOS} == existentes  # nem atalho inventado nem esquecido
     next(b for b in d.findChildren(QPushButton) if "registros" in b.text()).click()
     assert abertas == [pasta_dados()]

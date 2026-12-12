@@ -82,6 +82,9 @@ def test_fuzzing_amostra_reproduzivel(tmp_path):
     assert resumo["violacoes"] == [] and resumo["para_analisar"] == [] and resumo["exiftool_orfaos"] == []
     # contraprova de que a amostra exercita os dois lados: há recusas tipadas e há conversões
     assert resumo["conversao"].get("convertido", 0) >= 1 and resumo["conversao"].get("arquivo_corrompido", 0) >= 1
+    # a triagem (Etapa 12) também passou por cada caso: analisou umas e recusou outras com erro tipado
+    assert sum(resumo["triagem"].values()) == 24 and resumo["triagem"].get("analisado", 0) >= 1
+    assert len(resumo["triagem"]) >= 2
 
 
 # ------------------------------------------------------------------ cor

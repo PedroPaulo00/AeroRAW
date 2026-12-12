@@ -1,8 +1,9 @@
 """Fuzzing de CR2 danificados (Etapa 9): o AeroRAW nunca pode travar, cair ou deixar restos.
 
 Gera, de forma REPRODUZÍVEL (semente fixa), cópias danificadas de CR2 reais e passa cada uma pelos
-dois caminhos do programa, cada um no processo de trabalho, como a interface faz:
+três caminhos do programa, cada um no processo de trabalho, como a interface faz:
 - lista (``jobs.previa.itens_da_lista``: cabeçalho, metadados e miniatura);
+- triagem (``jobs.triagem.analisar_fotos``: prévia JPEG da câmera e modelos de rosto, Etapa 12);
 - conversão completa (``jobs.tasks.converter_arquivo``).
 
 Garantias conferidas em CADA caso (qualquer violação é registrada):
@@ -44,10 +45,12 @@ from aeroraw.config.modes import OpcoesGravacao  # noqa: E402
 from aeroraw.core.errors import ErroAeroRAW  # noqa: E402
 from aeroraw.jobs.previa import itens_da_lista  # noqa: E402
 from aeroraw.jobs.tasks import converter_arquivo  # noqa: E402
+from aeroraw.jobs.triagem import analisar_fotos  # noqa: E402
 from aeroraw.jobs.worker import ProcessoTrabalho  # noqa: E402
 
 BASES_PADRAO = ("EOS_350D__IMG_1707.CR2", "EOS_80D__IMG_0096.CR2", "EOS_5D_Mark_III__5G4A9396.CR2")
 LIMITE_LISTA_S = 60.0
+LIMITE_TRIAGEM_S = 60.0
 LIMITE_CONVERSAO_S = 180.0
 
 # Valores "interessantes" para campos de 32 bits de um diretório TIFF
@@ -207,8 +210,10 @@ class Caso:
     dano: str
     tamanho: int
     lista: str = ""
+    triagem: str = ""
     conversao: str = ""
     tempo_lista_s: float = 0.0
+    tempo_triagem_s: float = 0.0
     tempo_conversao_s: float = 0.0
     violacoes: list[str] = field(default_factory=list)
 
@@ -222,6 +227,9 @@ def _resultado(trabalho: ProcessoTrabalho, funcao, *args, tempo_limite: float) -
     if funcao is itens_da_lista:
         _item, erro = r[0]
         return ("lido" if erro is None else erro["codigo"]), time.monotonic() - inicio
+    if funcao is analisar_fotos:
+        _medidas, erro = r[0]
+        return ("analisado" if erro is None else erro["codigo"]), time.monotonic() - inicio
     return "convertido", time.monotonic() - inicio
 
 
@@ -253,6 +261,8 @@ def rodar_caso(trabalho: ProcessoTrabalho, caso: Caso, arquivo: Path, destino: P
     try:
         caso.lista, caso.tempo_lista_s = _resultado(trabalho, itens_da_lista, [str(arquivo)], 30.0,
                                                     tempo_limite=LIMITE_LISTA_S)
+        caso.triagem, caso.tempo_triagem_s = _resultado(trabalho, analisar_fotos, [str(arquivo)],
+                                                        tempo_limite=LIMITE_TRIAGEM_S)
         caso.conversao, caso.tempo_conversao_s = _resultado(
             trabalho, converter_arquivo, str(arquivo), None, OpcoesGravacao(pasta_destino=str(destino), compressao=1),
             tempo_limite=LIMITE_CONVERSAO_S)
@@ -290,7 +300,8 @@ def executar(bases: list[Path], quantidade: int, semente: int, saida: Path, mant
                 resultados.append(caso)
                 if ao_terminar_caso:
                     ao_terminar_caso(caso)
-                ruim = caso.violacoes or caso.conversao in _ANALISAR or caso.lista in _ANALISAR
+                ruim = (caso.violacoes or caso.conversao in _ANALISAR or caso.lista in _ANALISAR
+                        or caso.triagem in _ANALISAR)
                 if not (manter_falhas and ruim):
                     arquivo.unlink()
     time.sleep(1.0)  # dá tempo de o Windows terminar o que foi encerrado
@@ -308,12 +319,14 @@ def executar(bases: list[Path], quantidade: int, semente: int, saida: Path, mant
         "casos": len(resultados),
         "tempo_total_s": round(time.monotonic() - inicio, 1),
         "lista": contar("lista"),
+        "triagem": contar("triagem"),
         "conversao": contar("conversao"),
         "maior_tempo_lista_s": round(max((c.tempo_lista_s for c in resultados), default=0), 2),
+        "maior_tempo_triagem_s": round(max((c.tempo_triagem_s for c in resultados), default=0), 2),
         "maior_tempo_conversao_s": round(max((c.tempo_conversao_s for c in resultados), default=0), 2),
         "violacoes": [asdict(c) for c in resultados if c.violacoes],
         "para_analisar": [asdict(c) for c in resultados
-                          if c.conversao in _ANALISAR or c.lista in _ANALISAR],
+                          if c.conversao in _ANALISAR or c.lista in _ANALISAR or c.triagem in _ANALISAR],
         "exiftool_orfaos": orfaos,
     }
 
@@ -335,7 +348,8 @@ def main(argv: list[str]) -> int:
 
     def mostrar(c: Caso) -> None:
         marca = " VIOLAÇÃO: " + "; ".join(c.violacoes) if c.violacoes else ""
-        print(f"{c.numero:4} {c.base[:22]:22} {c.dano[:34]:34} lista={c.lista:24} conversão={c.conversao:24} "
+        print(f"{c.numero:4} {c.base[:22]:22} {c.dano[:34]:34} lista={c.lista:24} triagem={c.triagem:22} "
+              f"conversão={c.conversao:24} "
               f"{c.tempo_conversao_s:5.1f} s{marca}", flush=True)
 
     resumo = executar(bases, args.quantidade, args.semente, saida, args.manter_falhas, ao_terminar_caso=mostrar)

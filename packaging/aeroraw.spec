@@ -44,6 +44,11 @@ dados = [
     (str(SRC / "aeroraw" / "resources" / "icc" / "*.icc"), "aeroraw/resources/icc"),
     (str(SRC / "aeroraw" / "resources" / "icc" / "LEIA-ME.md"), "aeroraw/resources/icc"),
     (str(SRC / "aeroraw" / "resources" / "logo" / "*.png"), "aeroraw/resources/logo"),
+    # Triagem (D-44): modelos de rosto, licenças e origem. Carregados por bytes (conferidos pelo SHA-256).
+    (str(SRC / "aeroraw" / "resources" / "modelos" / "*.onnx"), "aeroraw/resources/modelos"),
+    (str(SRC / "aeroraw" / "resources" / "modelos" / "*.tflite"), "aeroraw/resources/modelos"),
+    (str(SRC / "aeroraw" / "resources" / "modelos" / "*.txt"), "aeroraw/resources/modelos"),
+    (str(SRC / "aeroraw" / "resources" / "modelos" / "LEIA-ME.md"), "aeroraw/resources/modelos"),
     (str(SRC / "aeroraw" / "ui" / "imagens_qss" / "*.svg"), "aeroraw/ui/imagens_qss"),
     (str(RAIZ / "vendor" / "exiftool"), "vendor/exiftool"),  # exiftool.exe + Perl embutido
 ]
@@ -52,7 +57,9 @@ a = Analysis(
     [str(RAIZ / "packaging" / "iniciar.py")],
     pathex=[str(SRC)],
     datas=dados,
-    hiddenimports=["aeroraw.jobs.worker", "aeroraw.jobs.tasks", "aeroraw.jobs.previa"],
+    hiddenimports=["aeroraw.jobs.worker", "aeroraw.jobs.tasks", "aeroraw.jobs.previa", "aeroraw.jobs.triagem",
+                   "aeroraw.jobs.avaliacao", "aeroraw.ia.cliente",
+                   "aeroraw.resources.modelos"],
     excludes=["tkinter", "PIL", "pytest", "_pytest", "IPython", "matplotlib", "setuptools"],
     noarchive=False,
 )

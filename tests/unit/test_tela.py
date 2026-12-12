@@ -139,7 +139,7 @@ def test_lista_desenha_situacao_e_andamento(janela):
 # ------------------------------------------------------------------ prévia e dados
 def test_dados_do_png_so_depois_de_converter(janela):
     _fotos(janela)
-    assert set(janela.campos) == {"Arquivo", "Situação", *CAMPOS_DO_ORIGINAL, *CAMPOS_DO_PNG}
+    assert set(janela.campos) == {"Arquivo", "Situação", "Triagem", *CAMPOS_DO_ORIGINAL, *CAMPOS_DO_PNG}
     assert janela.painel_previa.original.isVisible() and not janela.painel_previa.png.isVisible()
     assert janela.painel_previa.legenda.toolTip() == LEGENDA_PREVIA  # a explicação completa continua na tela
     assert "não é a revelação" in janela.painel_previa.legenda.text()
