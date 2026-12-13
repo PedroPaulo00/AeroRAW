@@ -54,6 +54,13 @@ def test_sem_rosto_usa_o_laplaciano_e_olhos_na():
         assert (c.nitidez, c.olhos, c.fonte) == (esperado, Olhos.NA, "imagem")
 
 
+@pytest.mark.parametrize("sensibilidade", [Sensibilidade.MEDIA, Sensibilidade.ALTA])
+def test_borrada_sem_rosto_medida_na_calibracao_nao_passa_como_nitida(sensibilidade):
+    for valor in (87.2, 97.3):  # Etapa 17: duas fotos borradas que o limite antigo aprovava
+        assert classificar(medidas(laplaciano=valor), sensibilidade).nitidez is not Nitidez.NITIDA
+    assert classificar(medidas(laplaciano=130.2), sensibilidade).nitidez is Nitidez.NITIDA  # menor nítida do acervo
+
+
 def test_rosto_nitido_so_com_as_duas_medidas_altas():
     lim = LIMITES[Sensibilidade.MEDIA]
     alto_c, alto_o = lim.crete[1], lim.crete_olhos[1]
@@ -113,7 +120,7 @@ def test_limites_coerentes():
 def test_nota_vai_de_0_a_100_e_cresce_com_a_nitidez():
     notas = [nota_nitidez(medidas(rosto(crete=v, crete_olhos=v + 0.01))) for v in np.linspace(0.1, 0.7, 61)]
     assert notas == sorted(notas) and notas[0] == 0 and notas[-1] == 100
-    notas = [nota_nitidez(medidas(laplaciano=v)) for v in (0.0, 1.0, 10.0, 49.5, 300.0, 5000.0)]
+    notas = [nota_nitidez(medidas(laplaciano=v)) for v in (0.0, 1.0, 10.0, 62.0, 300.0, 5000.0)]
     assert notas == sorted(notas) and notas[0] == 0 and notas[3] == 50 and notas[-1] == 100
 
 

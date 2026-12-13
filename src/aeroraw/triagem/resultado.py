@@ -88,16 +88,18 @@ class Limites:
     piscar: tuple[float, float]
 
 
-# Calibração das Etapas 11 e 12 (QUALITY_REPORT), com rótulos visuais em poucas fotos (risco de sobreajuste).
+# Calibração das Etapas 11, 12 e 17 (QUALITY_REPORT), com rótulos em poucas fotos (risco de sobreajuste).
 # Na amostra, maior rosto: nítidas com Crete de 0,354 a 0,536 e faixa dos olhos de 0,368 a 0,524; borradas
 # com Crete até 0,318 (e um rosto grande tremido com 0,409) e faixa dos olhos até 0,360. Piscar: abertos até
 # 0,184, fechados a partir de 0,284. Sem rosto: borradas 5,3 e 64,2, nítidas do acervo a partir de 130.
+# Etapa 17: apareceram borradas sem rosto com 87 e 97, que passavam como nítidas; o limite de cima do
+# laplaciano subiu (Média 70 -> 110; Alta 100 -> 125). O de baixo não mudou: uma foto boa mede 61.
 LIMITES: dict[Sensibilidade, Limites] = {
     Sensibilidade.BAIXA: Limites(crete=(0.29, 0.32), crete_olhos=(0.30, 0.34), laplaciano=(20.0, 30.0),
                                  piscar=(0.30, 0.40)),
-    Sensibilidade.MEDIA: Limites(crete=(0.33, 0.35), crete_olhos=(0.33, 0.37), laplaciano=(35.0, 70.0),
+    Sensibilidade.MEDIA: Limites(crete=(0.33, 0.35), crete_olhos=(0.33, 0.37), laplaciano=(35.0, 110.0),
                                  piscar=(0.22, 0.28)),
-    Sensibilidade.ALTA: Limites(crete=(0.345, 0.37), crete_olhos=(0.35, 0.39), laplaciano=(50.0, 100.0),
+    Sensibilidade.ALTA: Limites(crete=(0.345, 0.37), crete_olhos=(0.35, 0.39), laplaciano=(50.0, 125.0),
                                 piscar=(0.18, 0.24)),
 }
 
@@ -120,14 +122,14 @@ def nota_nitidez(medidas: MedidasTriagem) -> int:
 
     Com rosto: linear na PIOR das duas medidas do rosto, cada uma contada a partir do meio da sua faixa
     incerta na "Média" (0,34 e 0,35); 50 no meio, ±0,10 até 0 e 100.
-    Sem rosto: logarítmica no laplaciano (a escala dele vai de 5 a 800 na amostra), 50 em 49,5 (média
-    geométrica de 35 e 70) e 8 vezes menor ou maior até 0 e 100.
+    Sem rosto: logarítmica no laplaciano (a escala dele vai de 5 a 800 na amostra), 50 em 62 (média
+    geométrica de 35 e 110) e 8 vezes menor ou maior até 0 e 100.
     """
     rosto = medidas.principal()
     if rosto is not None:
         nota = 50 + 50 * min(rosto.crete - 0.34, rosto.crete_olhos - 0.35) / 0.10
     else:
-        nota = 50 + 50 * math.log(max(medidas.laplaciano, 1e-6) / 49.5) / math.log(8)
+        nota = 50 + 50 * math.log(max(medidas.laplaciano, 1e-6) / 62.0) / math.log(8)
     return int(round(min(100.0, max(0.0, nota))))
 
 

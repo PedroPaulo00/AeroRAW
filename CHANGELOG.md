@@ -2,6 +2,14 @@
 
 Formato baseado em "Keep a Changelog". Versões seguem SemVer.
 
+## [Não lançado]
+
+### Etapa 17 — Recalibração da triagem (2026-12-13)
+#### Alterado
+- Triagem sem rosto: o laplaciano precisa ser maior para a foto passar como nítida (Média 70 → 110; Alta
+  100 → 125). Duas fotos borradas que eram aprovadas agora vão para revisão. A nota de 0 a 100 acompanha (50 em 62).
+- Só no código: o instalador 1.1.0 não foi refeito.
+
 ## [1.1.0] — 2026-12-13
 
 Resumo da versão (detalhes nas etapas abaixo):

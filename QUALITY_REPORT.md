@@ -1345,3 +1345,32 @@ Primeiro contra um servidor simulado (`tests/servidor_ia_falso.py`); depois, com
 - Modelos `:cloud` recusados só contra o servidor simulado (não se baixou um modelo de nuvem no Ollama real).
 - Sem assinatura digital: o SmartScreen avisa na primeira execução.
 - O instalador rodou em modo silencioso; as telas do assistente não foram conferidas nesta etapa.
+
+## Etapa 17 — Recalibração da triagem (2026-12-13)
+
+### Amostra
+36 fotos do usuário (34 CR2 e 2 JPG, todas de uma Canon EOS Rebel T6) e os 11 CR2 do acervo. Os rótulos vieram dos
+nomes que o usuário deu aos arquivos; "foco" = erro de foco (confirmado por ele). "Olho fechado" e "escura demais"
+não entram na conta de nitidez. Rótulos e medidas ficam em `%LOCALAPPDATA%\AeroRAW_calibracao`, fora do projeto.
+
+### Acertos (certas / erradas / incertas)
+| Sensibilidade | Nitidez antes | Nitidez depois | Olhos (não mudaram) |
+|---|---|---|---|
+| Baixa | 30 / 7 / 2 | 30 / 7 / 2 | 17 / 1 / 1 |
+| Média | 28 / 5 / 6 | 28 / 3 / 8 | 18 / 0 / 1 |
+| Alta | 28 / 2 / 9 | 28 / 2 / 9 | 15 / 1 / 3 |
+
+- Mudou só o limite de cima do laplaciano (D-44). Na "Média", dois erros viraram "incerta"; nenhum erro novo.
+- Limites de rosto testados e **não adotados**: ganhavam no máximo uma foto.
+- Tempo por foto: mediana 0,197 s; pico de memória 220 MB.
+
+### Testes automatizados
+- Suíte completa: **865 aprovados, 0 falhas, em 17 min 26 s** (2 novos). A regressão dos 11 CR2 está entre eles; a
+  conversão não mudou.
+
+### Limitações
+- Ajuste e medição nas mesmas fotos: os números são otimistas, sem conjunto separado de validação.
+- Três borradas ainda passam como nítidas na "Média": as medidas delas se sobrepõem às das fotos boas.
+- Uma só câmera. A nitidez sem rosto continua apoiada em poucas fotos.
+- O programa instalado e a 1.1.0 publicada usam os limites antigos.
+

@@ -29,6 +29,7 @@ relatar implementação, testes reais, limitações, progresso e modelo/esforço
 | 14 | Motor da IA local (Ollama ou compatível, só localhost) | Claude Sonnet 5.5 | Alto | ✅ Concluída (2026-12-12) |
 | 15 | Interface da IA local | Claude Sonnet 5.5 | Médio | ✅ Concluída (2026-12-12) |
 | 16 | Auditoria e versão 1.1.0 | Claude Opus 5.5 | Alto | ✅ Concluída (2026-12-13) |
+| 17 | Recalibração da triagem (extra) | Claude Sonnet 5.5 | Médio | ✅ Concluída (2026-12-13) |
 
 Etapas 11 a 16: novas funcionalidades de `PROMPT_NOVAS_FUNCIONALIDADES.md`. A avaliação por IA na nuvem saiu do
 plano por decisão do usuário; fica só a IA local.

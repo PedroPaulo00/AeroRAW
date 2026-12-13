@@ -927,6 +927,10 @@ Etapa 11 estão no bloco **"Etapa 12"** no fim desta decisão; quando houver con
 
 ---
 
+**Recalibração (Etapa 17).** Com 36 fotos rotuladas pelo nome, subiu só o limite de cima do laplaciano (Média
+110, Alta 125): borradas sem rosto mediam 87 e 97. O de baixo ficou (35 e 50): entre a borrada de 55,6 e a boa de
+61 não há folga para um limite confiável. Os limites de rosto não mudaram.
+
 ## D-45 — Triagem na tela — Aceita (Etapa 13)
 
 **Onde fica.** No painel das fotos, sem janela nova. O botão "Analisar" (Ctrl+Shift+A) fica no título da lista. O

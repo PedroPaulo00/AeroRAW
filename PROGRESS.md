@@ -3,6 +3,9 @@
 _Última atualização: 2026-12-13_
 
 ## Etapa atual
+**Etapa 17 (Recalibração da triagem, extra) CONCLUÍDA** (2026-12-13): só os limites de nitidez sem rosto
+mudaram, no código. O instalador 1.1.0 não foi refeito; levar o ajuste a quem usa pede uma 1.1.1.
+
 **Etapa 16 (Auditoria e versão 1.1.0) CONCLUÍDA. Todas as etapas planejadas estão concluídas.** A versão 1.1.0
 (triagem e IA local) está montada em `dist/` e instalada neste computador. Falta só o que é do usuário: commit e
 publicação.
@@ -29,6 +32,7 @@ publicação.
 - [x] Etapa 14 — Motor da IA local (Sonnet 5.5, alto)
 - [x] Etapa 15 — Interface da IA local (Sonnet 5.5, médio)
 - [x] Etapa 16 — Auditoria e versão 1.1.0 (Opus 5.5, alto)
+- [x] Etapa 17 — Recalibração da triagem (Sonnet 5.5, médio)
 
 ## Decisões do usuário para as novas funcionalidades
 1. Sem nuvem: a avaliação por IA fica **só local** (localhost). Nada pago.
