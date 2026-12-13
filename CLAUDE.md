@@ -67,6 +67,8 @@
   `jobs/avaliacao.py`. O texto de sistema é cópia do `PROMPT_NOVAS_FUNCIONALIDADES.md`: não reescrever.
 - IA na tela (D-47): decisões e textos em `ui/ia_na_tela.py`, janela em `ui/dialogo_ia.py`. Nada de rede sem a caixa
   marcada. Canal próprio; cancelar descarta o canal. O programa não traz nem baixa a IA.
+- Só o processo da janela escreve no registro: `log` dentro do processo de trabalho se perde. O que precisa ir ao
+  registro ou ao usuário volta no resultado (ex.: `jobs/avaliacao.FotoAvaliada.nao_guardada`, D-48).
 - Distribuição (D-43): licença MIT; versão em `aeroraw/__init__.py` e `pyproject.toml`. Dependência nova entra em
   `AVISOS_DE_TERCEIROS.md` e em `montar_distribuicao._licencas`. Nunca mudar o `AppId` do instalador. O logo vem
   da arte do usuário, por `tools/preparar_logo.py`.
@@ -127,7 +129,7 @@
 ```powershell
 .\.venv\Scripts\python -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python tools\baixar_corpus.py          # acervo CC0 (internet só no desenvolvimento)
-.\.venv\Scripts\python -m pytest                       # suíte completa (~10 min)
+.\.venv\Scripts\python -m pytest                       # suíte completa (~18 min)
 .\.venv\Scripts\python tools\abrir.py [fotos.CR2]        # interface gráfica
 .\.venv\Scripts\python -X utf8 tools\galeria_ui.py [--captura PASTA --escala 1.5]   # componentes visuais
 .\.venv\Scripts\python -X utf8 tools\inspecionar.py ARQUIVO.CR2

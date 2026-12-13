@@ -2,7 +2,28 @@
 
 Formato baseado em "Keep a Changelog". Versões seguem SemVer.
 
-## [Não lançado]
+## [1.1.0] — 2026-12-13
+
+Resumo da versão (detalhes nas etapas abaixo):
+- **Triagem**: "Analisar" aponta fotos borradas e de olhos fechados, no próprio computador, sem rede. Filtros,
+  sensibilidade, caixa de aprovação e "Converter aprovadas".
+- **Avaliação por IA local** (opcional, desligada): "Avaliar" pede notas a um modelo do Ollama (ou compatível) que
+  roda neste computador. O AeroRAW não traz nem baixa a IA; modelos "na nuvem" são recusados.
+- A conversão CR2 → PNG não mudou: os pixels dos 11 CR2 de referência são os mesmos da 1.0.0.
+
+### Etapa 16 — Auditoria e versão 1.1.0 (2026-12-13)
+#### Corrigido
+- Uma avaliação de minutos se perdia se o disco recusasse a gravação (cheio, sem permissão). Agora ela é mostrada
+  mesmo assim, a janela avisa que ela não ficou guardada e anota o motivo no registro, e o temporário é apagado
+  (`jobs/avaliacao.avaliar_e_guardar` e `FotoAvaliada`).
+- "Comparar em texto" falava da "foto 1", "foto 2"… sem dizer quais eram: a janela agora mostra a lista numerada,
+  com nome e nota, na mesma ordem que o modelo recebe.
+- Teste da fila falhava de vez em quando: no Windows, dois processos anotando no mesmo arquivo de eventos perdiam
+  linhas. O dublê de teste usa uma trava de arquivo (o programa não muda).
+#### Alterado
+- Versão 1.1.0. README e manual: triagem, IA local, privacidade da comparação e nomes dos arquivos da 1.1.0.
+- O teste de auditoria da interface (sem rede, só o processo de trabalho) passa também pela triagem e pela janela
+  da IA desligada.
 
 ### Etapa 15 — Interface da IA local (2026-12-12)
 #### Adicionado

@@ -5,6 +5,7 @@ O comportamento vem do começo do nome do arquivo. Cada execução anota início
 """
 from __future__ import annotations
 
+import msvcrt
 import os
 import time
 from pathlib import Path
@@ -17,8 +18,20 @@ from aeroraw.jobs.tasks import SaidaConversao
 
 
 def _anotar(cr2: str, texto: str) -> None:
-    with open(Path(cr2).parent / "eventos.log", "a", encoding="utf-8") as f:
-        f.write(f"{time.time():.4f} {texto} {Path(cr2).name}\n")
+    # No Windows, o modo "a" do Python vai ao fim do arquivo e só depois escreve: dois processos de trabalho
+    # anotando juntos sobrescreviam a linha um do outro (medido na Etapa 16: 4 processos, 8000 linhas, ~2700
+    # perdidas), e a falta de um "inicio" reprovava o teste de vez em quando. A trava no byte 0 põe as anotações
+    # em fila; `LK_LOCK` tenta de novo por até 10 s antes de desistir.
+    with open(Path(cr2).parent / "eventos.log", "ab") as f:
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+        try:
+            f.seek(0, os.SEEK_END)
+            f.write(f"{time.time():.4f} {texto} {Path(cr2).name}\n".encode("utf-8"))
+            f.flush()
+        finally:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def _saida(cr2, og, resultado, erro=None, png=None) -> SaidaConversao:

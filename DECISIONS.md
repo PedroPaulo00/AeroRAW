@@ -1027,6 +1027,32 @@ foto, a contagem e o tempo decorrido: o modelo não informa quanto falta.
 **Texto do modelo é texto puro** em todos os rótulos. A tabela de critérios é uma grade de rótulos (a
 `QTableWidget` cortava as observações).
 
+## D-48 — Auditoria da 1.1.0 — Aceita (Etapa 16)
+
+**Guardar a avaliação é secundário.** Se o disco recusar o JSON (cheio, sem permissão), a avaliação de minutos
+volta mesmo assim para a janela. Sem isso, um disco cheio jogava fora o trabalho do modelo.
+- `armazenamento.salvar` apaga o temporário e repassa o erro.
+- `jobs/avaliacao.avaliar_e_guardar` devolve `FotoAvaliada(avaliacao, nao_guardada)`. Só o processo da janela escreve
+  no registro, então o motivo precisa voltar pela conexão: um `log` no processo de trabalho se perderia (achado ao
+  conferir a primeira versão desta correção).
+- A janela registra o motivo e acrescenta ao "Pronto: …" que a avaliação some ao fechar.
+- `avaliar_foto` (linha de comando e testes) continua devolvendo só a `Avaliacao`.
+
+**A comparação mostra a ordem que o modelo recebe.** O texto do modelo fala em "foto 1", "foto 2"…; a janela lista os
+mesmos números com nome e nota, vindos de `avaliacao.ordem_da_comparacao` (a mesma função que monta o pedido). A
+comparação envia nomes de arquivo e notas, só para o servidor local; o manual diz isso.
+
+**Rede e processos auditados com a interface inteira.** O teste com ganchos de auditoria (PEP 578) agora cobre lista,
+conversão, triagem e a janela da IA desligada; uma conexão posta de propósito foi apanhada (contraprova).
+
+**Custo conhecido, aceito.** Para achar as avaliações guardadas, a janela calcula o SHA-256 de cada CR2: ~0,9 GB/s
+medido com os arquivos em cache. Mil fotos de 25 MB levam uns 30 s, mais em disco lento; a espera pode ser
+cancelada fechando a janela. Guardar pelo caminho seria mais rápido, mas erraria com foto movida ou trocada.
+
+**Teste da fila.** No Windows, o modo "a" do Python não é atômico entre processos (medido: 4 processos, 8000
+linhas, ~2700 perdidas). O dublê `tests/dubles_fila._anotar` passou a usar `msvcrt.locking`. O programa não
+grava arquivos compartilhados dessa forma.
+
 ---
 
 ## Licenças verificadas (metadados instalados, 2026-12-07)

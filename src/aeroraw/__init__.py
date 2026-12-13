@@ -7,4 +7,4 @@ import os as _os
 # o paralelismo vem das faixas (core/paralelo.py). Precisa vir antes de qualquer "import numpy".
 _os.environ["OPENBLAS_NUM_THREADS"] = "1"
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

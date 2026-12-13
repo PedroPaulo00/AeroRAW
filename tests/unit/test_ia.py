@@ -9,6 +9,7 @@ import pytest
 from servidor_ia_falso import ServidorFalso, resposta_valida
 
 from aeroraw.config import settings
+from aeroraw.config.paths import pasta_dados
 from aeroraw.core import progresso
 from aeroraw.core.errors import (
     ConversaoCancelada,
@@ -276,6 +277,21 @@ def test_cancelamento_entre_pedacos_fecha_a_conexao(servidor, foto):
             trabalho.avaliar_foto(foto, _opcoes(servidor))
     assert servidor.desconectou.wait(10), "o servidor precisa ver a conexão fechar para parar de gerar"
     assert trabalho.avaliacoes_salvas([foto]) == [None]
+
+
+def test_avaliacao_nao_se_perde_se_o_disco_falhar(servidor, foto, monkeypatch):
+    def falhar(self, *a, **k):
+        raise OSError(28, "disco cheio")
+
+    with monkeypatch.context() as m:  # desfaz só a falha do disco, não os dublês da foto
+        m.setattr(Path, "write_text", falhar)
+        feita = trabalho.avaliar_e_guardar(foto, _opcoes(servidor))
+        assert feita.avaliacao.nota_geral == 7.5 and "disco cheio" in feita.nao_guardada  # o motivo volta à janela
+        assert trabalho.avaliar_foto(foto, _opcoes(servidor)).nota_geral == 7.5          # a linha de comando segue
+    assert trabalho.avaliacoes_salvas([foto]) == [None]
+    assert not list((pasta_dados() / "avaliacoes").glob("*.tmp"))
+    assert trabalho.avaliar_e_guardar(foto, _opcoes(servidor)).nao_guardada == ""  # com o disco bom, guarda
+    assert trabalho.avaliacoes_salvas([foto])[0] is not None
 
 
 def test_progresso_anda_e_termina(servidor, foto):

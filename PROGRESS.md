@@ -1,10 +1,11 @@
 # PROGRESS.md — Estado atual do projeto
 
-_Última atualização: 2026-12-12_
+_Última atualização: 2026-12-13_
 
 ## Etapa atual
-**Etapa 15 (Interface da IA local) CONCLUÍDA.** Triagem e IA local têm tela no código. A versão publicada continua
-a 1.0.0, sem nenhuma das duas: o instalador não foi refeito. Falta a Etapa 16, que aguarda autorização.
+**Etapa 16 (Auditoria e versão 1.1.0) CONCLUÍDA. Todas as etapas planejadas estão concluídas.** A versão 1.1.0
+(triagem e IA local) está montada em `dist/` e instalada neste computador. Falta só o que é do usuário: commit e
+publicação.
 
 ## Etapas concluídas
 - [x] Etapa 1 — Pesquisa e arquitetura (Opus 5.5, esforço alto)
@@ -27,7 +28,7 @@ a 1.0.0, sem nenhuma das duas: o instalador não foi refeito. Falta a Etapa 16, 
 - [x] Etapa 13 — Interface da triagem (Sonnet 5.5, alto)
 - [x] Etapa 14 — Motor da IA local (Sonnet 5.5, alto)
 - [x] Etapa 15 — Interface da IA local (Sonnet 5.5, médio)
-- [ ] 16 — Auditoria e versão 1.1.0 (Opus 5.5, alto)
+- [x] Etapa 16 — Auditoria e versão 1.1.0 (Opus 5.5, alto)
 
 ## Decisões do usuário para as novas funcionalidades
 1. Sem nuvem: a avaliação por IA fica **só local** (localhost). Nada pago.
@@ -58,17 +59,27 @@ a 1.0.0, sem nenhuma das duas: o instalador não foi refeito. Falta a Etapa 16, 
 3. Licença do projeto: escolher **depois das Etapas 8 e 9** — ou seja, **agora**, antes da Etapa 10.
 
 ## Programa instalado neste computador
-Versão de teste com triagem e IA (montada em 12/12/2026, ainda numerada 1.0.0), instalada a pedido do usuário, com
-atalho na área de trabalho. Conferida pela automação do Windows: abrir foto, "Analisar" e "Avaliar" com o Ollama
-(209 s, sem erro no registro). O usuário vai testar e dizer o que muda **antes** de autorizar a Etapa 16.
-O instalador de teste está em `dist/teste/`; os arquivos da 1.0.0 publicada continuam em `dist/`, inalterados.
+**AeroRAW Converter 1.1.0** (13/12/2026), instalado por cima da versão de teste, com atalho na área de trabalho. As
+configurações e o histórico do usuário ficaram idênticos.
+- `dist/`: `AeroRAW-Converter-1.1.0-instalador.exe`, `-portatil.zip`, `SHA256SUMS.txt` e a pasta do programa.
+- `dist/1.0.0/`: os três arquivos da 1.0.0 publicada, movidos para lá (SHA-256 conferidos). `dist/teste/` foi apagada.
+- O Ollama e o `qwen3.5:4b` continuam instalados; o servidor que a Etapa 16 iniciou foi encerrado.
 
 ## Tarefas pendentes (todas do usuário ou opcionais)
-- Commit no GitHub e, se quiser distribuir, criar uma "Release" com o instalador, o ZIP e o `SHA256SUMS.txt`
-  (estão em `dist/`, que não entra no commit).
+- Commit no GitHub e uma "Release" **v1.1.0** com `AeroRAW-Converter-1.1.0-instalador.exe`,
+  `AeroRAW-Converter-1.1.0-portatil.zip` e `SHA256SUMS.txt` (em `dist/`, que não entra no commit). O texto da
+  Release pode partir da seção [1.1.0] do CHANGELOG.
+- Opcional: ajustar a estimativa "2 a 3 min" da IA (a primeira foto, com o modelo fora da memória, levou ~4 min).
 - Microsoft Store (acaba com o aviso do SmartScreen): quando o usuário quiser.
 - Conferências manuais (não automatizáveis aqui): o instalador com as telas visíveis, outro computador,
   Windows 10, arrastar fotos do Explorador, abrir um PNG gerado no app Fotos.
+
+## O que a Etapa 16 entregou (D-48)
+- Auditoria: rede e processos com a interface inteira (triagem e janela da IA incluídas), fuzzing completo (370 casos,
+  0 violações), suíte (**863 aprovados, 0 falhas**).
+- 3 defeitos corrigidos: avaliação perdida com disco cheio, comparação sem legenda, teste da fila intermitente.
+- Versão 1.1.0: pacote conferido (pixels dos 11 CR2 iguais à referência, triagem e IA pelo programa empacotado),
+  instalado neste computador. README, manual, CHANGELOG, DECISIONS, ROADMAP e CLAUDE.md atualizados.
 
 ## O que a Etapa 15 entregou (D-47)
 - Janela "Avaliação por IA" (`ui/dialogo_ia.py`, `ui/ia_na_tela.py`), botão "Avaliar", seção no manual.
@@ -199,7 +210,8 @@ O instalador de teste está em `dist/teste/`; os arquivos da 1.0.0 publicada con
   estreita; olho semicerrado pode sair como aberto (D-44).
 
 ## Próxima ação
-Aguardar a autorização do usuário para a **Etapa 16 — Auditoria e versão 1.1.0** (Claude Opus 5.5, esforço alto).
+Nenhuma etapa planejada. O usuário faz o commit e publica a 1.1.0. Pedidos novos (ex.: recalibrar a triagem com mais
+fotos, a Microsoft Store) começam com um plano de etapa e autorização, como sempre.
 
 ## Como retomar
 1. `python -m venv .venv` e `.venv\Scripts\python -m pip install -r requirements-dev.txt`

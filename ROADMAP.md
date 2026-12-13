@@ -28,7 +28,7 @@ relatar implementação, testes reais, limitações, progresso e modelo/esforço
 | 13 | Interface da triagem | Claude Sonnet 5.5 | Alto | ✅ Concluída (2026-12-12) |
 | 14 | Motor da IA local (Ollama ou compatível, só localhost) | Claude Sonnet 5.5 | Alto | ✅ Concluída (2026-12-12) |
 | 15 | Interface da IA local | Claude Sonnet 5.5 | Médio | ✅ Concluída (2026-12-12) |
-| 16 | Auditoria e versão 1.1.0 | Claude Opus 5.5 | Alto | — |
+| 16 | Auditoria e versão 1.1.0 | Claude Opus 5.5 | Alto | ✅ Concluída (2026-12-13) |
 
 Etapas 11 a 16: novas funcionalidades de `PROMPT_NOVAS_FUNCIONALIDADES.md`. A avaliação por IA na nuvem saiu do
 plano por decisão do usuário; fica só a IA local.
@@ -159,5 +159,10 @@ mais em repouso e nenhuma animação contínua.
 - Ligar e desligar, endereço, modelo e finalidade; avaliar 1 foto ou várias; nota geral, tabela de critérios, ponto
   forte, limitação, melhoria e confiança; ordenar e filtrar pela nota. Texto do modelo sempre como texto puro.
 
-### Etapa 16 — Auditoria e versão 1.1.0
+### Etapa 16 — Auditoria e versão 1.1.0 ✅
 - Suíte completa, fuzzing, gancho de rede, pacote, instalador e documentação.
+- **Conclusão:** 3 defeitos corrigidos (avaliação perdida com disco cheio, comparação sem legenda, teste da fila
+  intermitente). Suíte com 863 aprovados e 0 falhas; fuzzing com 370 casos e 0 violações. O programa empacotado
+  converteu os 11 CR2 com pixels iguais à referência, analisou e avaliou com o Ollama real. Versão 1.1.0 instalada
+  neste computador.
+- **Fim das etapas planejadas.**

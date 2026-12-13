@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aeroraw"
-version = "1.0.0"
+version = "1.1.0"
 description = "Conversor offline de Canon CR2 para PNG RGB 16 bits por canal, com foco em fidelidade."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

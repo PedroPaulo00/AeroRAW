@@ -1280,3 +1280,68 @@ Primeiro contra um servidor simulado (`tests/servidor_ia_falso.py`); depois, com
 - Não testado em outra escala de tela (150%) nem com LM Studio ou llama.cpp.
 - As instruções de instalação não foram seguidas num computador limpo.
 - O executável e o instalador não foram refeitos (Etapa 16).
+
+## Etapa 16 — Auditoria e versão 1.1.0 (2026-12-13)
+
+### Testes automatizados
+- Suíte completa: **863 aprovados, 0 falhas, em 17 min 22 s** (na Etapa 15 eram 861; entraram 2). A regressão
+  (SHA-256 dos pixels dos 11 CR2) está entre os aprovados. O pipeline e `_PARAMETROS_FIXOS` não mudaram.
+- Uma execução anterior teve 1 falha intermitente em `test_fila.py` (ver "Defeitos achados"). Corrigida, o arquivo
+  rodou 10 vezes seguidas sem falha (340 execuções). A suíte que valeu rodou depois de todas as mudanças de código.
+- **Fuzzing completo** (`tools/fuzz_cr2.py`, semente 9, 370 casos, com triagem): 0 violações, 0 casos para
+  analisar, 0 ExifTool órfão, 784 s. Maiores tempos: lista 0,95 s, triagem 0,33 s, conversão 3,44 s.
+
+### Auditoria de rede e de processos
+- Procura no código: só `ia/cliente.py` importa `http.client`; `ia/endereco.py` usa `urllib.parse` (só texto). Nenhuma
+  chamada a `platform.platform`/`uname` nem `socket` fora do cliente.
+- O teste com ganchos de auditoria da interface (`test_interface_sem_rede_e_so_com_o_processo_de_trabalho`) passou a
+  cobrir lista, conversão, **triagem e a janela da IA desligada**: nenhum evento de rede, de registro ou de outro
+  programa. **Contraprova:** uma conexão posta em `_carregar_salvas` reprovou o teste (`socket.__new__`); arquivo
+  restaurado (SHA-256).
+
+### Defeitos achados e corrigidos
+| Defeito | Correção | Contraprova |
+|---|---|---|
+| Disco cheio ou sem permissão ao guardar o JSON perdia a avaliação de minutos | `avaliar_e_guardar` devolve a avaliação e o motivo; a janela avisa e registra | 2: engolir o motivo no trabalho; ignorá-lo na janela. Os dois reprovaram |
+| A primeira versão dessa correção registrava o aviso no processo de trabalho, que não escreve no registro | o motivo volta pela conexão (`FotoAvaliada`) | idem |
+| "Comparar em texto" citava "foto 1, 2…" sem dizer quais | lista numerada com nome e nota, da mesma função que monta o pedido | teste da legenda |
+| Teste da fila falhava de vez em quando | trava de arquivo no dublê `_anotar` | medido: 4 processos, 8000 linhas: ~2700 perdidas antes, 0 depois (2 rodadas) |
+
+### Pacote 1.1.0
+| Item | Resultado |
+|---|---|
+| Pasta do programa | 241 MB, 794 arquivos |
+| Instalador | 62,8 MB |
+| ZIP portátil | 89,4 MB; íntegro; os 794 arquivos iguais aos da pasta |
+| `SHA256SUMS.txt` | confere com os dois arquivos |
+| Propriedades do executável | produto e versão 1.1.0, autor e direitos autorais |
+| Procura por CR2, FFmpeg, `opengl32sw`, Pillow, pytest, fontes | nenhum |
+| Procura pelo e-mail e por caminhos do computador do autor | nenhum |
+| Módulos da triagem e da IA no arquivo do PyInstaller | presentes (`aeroraw.ia.*`, `jobs.avaliacao`, `triagem.*`, `ui.dialogo_ia`) |
+| `MANUAL.txt` do pacote | igual a `docs/MANUAL.md` |
+
+### Programa empacotado (Automação da Interface, dados e destino separados, Ollama real)
+- Abriu com os 11 CR2 em 1,2 s. "Converter todas": 11 convertidas e verificadas em 66 s; **SHA-256 dos pixels
+  igual à referência nos 11** (decodificação pela libpng, fora do código do projeto). Memória privada da janela: 76 MB.
+- "Analisar": 11 fotos em 3 s, sem erro.
+- "Avaliar" uma foto com o `qwen3.5:4b`: nota 5,3 em 238 s (o modelo estava fora da memória), avaliação guardada.
+- Janelas fechadas pelo Windows: o programa saiu com código 0; nenhum processo, parcial ou erro no registro.
+- O pacote foi montado e testado duas vezes: a segunda, depois da última mudança de código, é a publicada.
+
+### Instalação neste computador
+- 1.1.0 instalada por cima da versão de teste (mesmo `AppId`): os 794 arquivos iguais ao pacote; sobra só o
+  desinstalador; atalho na área de trabalho; "Aplicativos instalados" mostra 1.1.0; nada na inicialização do
+  Windows. Os 18 arquivos de dados do usuário (fora os registros) **idênticos** (SHA-256). Abriu em 1,4 s.
+- Os arquivos da 1.0.0 publicada foram movidos para `dist/1.0.0/` (SHA-256 conferidos depois da mudança).
+
+### Medidas
+- Achar as avaliações guardadas calcula o SHA-256 de cada CR2: ~0,9 GB/s com os 11 CR2 (321 MB) já em cache.
+  Mil fotos de 25 MB: uns 30 s, mais em disco lento (estimativa a partir da medida, não medida com mil fotos).
+
+### Limitações e não verificado
+- A primeira foto avaliada levou ~4 min (238 e 239 s em duas rodadas, com o modelo carregado do disco); a janela e o
+  manual dizem "2 a 3 min". Na Etapa 14, cada foto levou de 104 a 185 s.
+- Ninguém usou a janela da IA com o mouse; não testado em 150%, com LM Studio ou llama.cpp, nem no Windows 10.
+- Modelos `:cloud` recusados só contra o servidor simulado (não se baixou um modelo de nuvem no Ollama real).
+- Sem assinatura digital: o SmartScreen avisa na primeira execução.
+- O instalador rodou em modo silencioso; as telas do assistente não foram conferidas nesta etapa.

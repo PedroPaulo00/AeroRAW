@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
 from datetime import datetime
@@ -20,10 +21,12 @@ from ..core.hashing import sha256_arquivo
 from ..ia import armazenamento, endereco, prompt, resultado
 from ..ia.resultado import Avaliacao
 
+log = logging.getLogger("aeroraw.ia")
+
 ETAPA = "ia"
 LADO_MAXIMO = 1024        # da imagem enviada: menos memória e tempo no modelo local
 _QUALIDADE_JPEG = 90
-_LIMITE_COMPARACAO = 30   # avaliações resumidas num pedido de comparação (cabem no contexto)
+LIMITE_COMPARACAO = 30    # avaliações resumidas num pedido de comparação (cabem no contexto)
 
 
 @dataclass(frozen=True)
@@ -71,7 +74,25 @@ def imagem_para_avaliar(caminho: str) -> bytes:
     return jpeg.tobytes()
 
 
+@dataclass(frozen=True)
+class FotoAvaliada:
+    """O que a janela recebe: a avaliação e, se o disco recusou guardá-la, o motivo (vazio quando guardou).
+
+    Só o processo da janela escreve no registro (``logging_setup``): o motivo precisa voltar por aqui.
+    """
+    avaliacao: Avaliacao
+    nao_guardada: str = ""
+
+
 def avaliar_foto(caminho: str, opcoes: OpcoesIA, salvar: bool = True) -> Avaliacao:
+    """A avaliação de uma foto. Para a linha de comando e os testes; a janela usa ``avaliar_e_guardar``."""
+    feita = avaliar_e_guardar(caminho, opcoes, salvar)
+    if feita.nao_guardada:
+        log.warning("Avaliação não guardada (%s): %s", feita.nao_guardada, os.path.basename(caminho))
+    return feita.avaliacao
+
+
+def avaliar_e_guardar(caminho: str, opcoes: OpcoesIA, salvar: bool = True) -> FotoAvaliada:
     servidor = _servidor(opcoes)  # desligada ou endereço de fora: para antes de abrir a foto
     caminho = os.path.abspath(caminho)
     progresso.verificar_cancelamento()
@@ -88,10 +109,14 @@ def avaliar_foto(caminho: str, opcoes: OpcoesIA, salvar: bool = True) -> Avaliac
     avaliacao = resultado.interpretar(resposta, modelo=opcoes.modelo,
                                       finalidade=prompt.limpar_finalidade(opcoes.finalidade),
                                       data=datetime.now().isoformat(timespec="seconds"))
+    nao_guardada = ""
     if salvar:
-        armazenamento.salvar(sha, os.path.basename(caminho), avaliacao)
+        try:
+            armazenamento.salvar(sha, os.path.basename(caminho), avaliacao)
+        except OSError as e:  # disco cheio, sem permissão: a avaliação de minutos não se perde por isso (D-48)
+            nao_guardada = f"{type(e).__name__}: {e}"
     progresso.informar(ETAPA, 1.0)
-    return avaliacao
+    return FotoAvaliada(avaliacao, nao_guardada)
 
 
 def avaliacoes_salvas(caminhos: list[str]) -> list[Avaliacao | None]:
@@ -108,6 +133,11 @@ def avaliacoes_salvas(caminhos: list[str]) -> list[Avaliacao | None]:
     return respostas
 
 
+def ordem_da_comparacao(avaliacoes: list[tuple[str, Avaliacao]]) -> list[tuple[str, Avaliacao]]:
+    """As fotos que entram na comparação, na ordem e com os números que o modelo recebe."""
+    return resultado.ordenar(avaliacoes)[:LIMITE_COMPARACAO]
+
+
 def comparar_avaliacoes(avaliacoes: list[tuple[str, Avaliacao]], opcoes: OpcoesIA) -> str:
     """Texto comparando as fotos já avaliadas (só texto: nenhuma imagem é enviada).
 
@@ -115,7 +145,7 @@ def comparar_avaliacoes(avaliacoes: list[tuple[str, Avaliacao]], opcoes: OpcoesI
     """
     servidor = _servidor(opcoes)
     linhas = []
-    for posicao, (nome, a) in enumerate(resultado.ordenar(avaliacoes)[:_LIMITE_COMPARACAO], 1):
+    for posicao, (nome, a) in enumerate(ordem_da_comparacao(avaliacoes), 1):
         notas = ", ".join(f"{c.nome} {c.nota}" for c in a.criterios if c.nota is not None)
         linhas.append(f"{posicao}. {nome} — {a.genero}, {a.assunto}. Nota geral {a.nota_geral} ({notas}). "
                       f"Forte: {a.ponto_forte} Limita: {a.limitacao}"[:700])

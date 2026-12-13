@@ -37,8 +37,12 @@ def salvar(sha256: str, nome_do_arquivo: str, avaliacao: Avaliacao) -> Path:
     dados = {"versao": VERSAO, "arquivo": nome_do_arquivo, "data": avaliacao.data, "modelo": avaliacao.modelo,
              "finalidade": avaliacao.finalidade, "resposta": para_dados(avaliacao)}
     temporario = destino.with_name(f"{destino.stem}.{os.getpid()}.tmp")
-    temporario.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(temporario, destino)
+    try:
+        temporario.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(temporario, destino)
+    except OSError:
+        temporario.unlink(missing_ok=True)  # não deixa o temporário para trás
+        raise
     return destino
 
 

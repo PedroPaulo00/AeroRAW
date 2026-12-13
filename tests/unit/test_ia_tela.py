@@ -13,6 +13,7 @@ from aeroraw.config import settings
 from aeroraw.core.errors import IAIndisponivel, IARespostaInvalida
 from aeroraw.ia import resultado
 from aeroraw.ia.resultado import ModeloIA
+from aeroraw.jobs.avaliacao import FotoAvaliada
 from aeroraw.ui import dialogo_ia
 from aeroraw.ui import ia_na_tela as tela
 from aeroraw.ui.janela import JanelaPrincipal
@@ -126,9 +127,9 @@ def test_avalia_uma_de_cada_vez_e_mostra_tudo_como_texto_puro(abrir, canais):
     d.botao_avaliar.click()
     assert not d.perguntas and len(canais[-1].pedidos) == 1
     assert d.botao_cancelar.isVisible() and not d.ligada.isEnabled() and "Foto 1 de 2" in d.estado.text()
-    canais[-1].responder(_avaliacao(9), funcao="avaliar_foto")
+    canais[-1].responder(FotoAvaliada(_avaliacao(9)), funcao="avaliar_e_guardar")
     assert d.tabela.item(0, 1).text() == "9,0" and len(canais[-1].pedidos) == 1
-    canais[-1].responder(_avaliacao(6), funcao="avaliar_foto")
+    canais[-1].responder(FotoAvaliada(_avaliacao(6)), funcao="avaliar_e_guardar")
     assert "2 de 2 fotos avaliadas" in d.estado.text() and not d.botao_cancelar.isVisible()
     assert not d.botao_avaliar.isEnabled() and d.botao_repetir.isEnabled() and d.botao_comparar.isEnabled()
     nome, nota, obs = d.celulas[0]
@@ -149,11 +150,22 @@ def test_muitas_fotos_pedem_confirmacao_com_a_previsao(abrir, canais, aceitar):
 def test_erro_de_uma_foto_segue_e_erro_do_servidor_para(abrir, canais):
     d = abrir(quantas=3)
     d.botao_avaliar.click()
-    canais[-1].responder(erro=IARespostaInvalida(), funcao="avaliar_foto")
+    canais[-1].responder(erro=IARespostaInvalida(), funcao="avaliar_e_guardar")
     assert d.tabela.item(0, 1).text() == "falhou" and len(canais[-1].pedidos) == 1
-    canais[-1].responder(erro=IAIndisponivel(), funcao="avaliar_foto")
+    canais[-1].responder(erro=IAIndisponivel(), funcao="avaliar_e_guardar")
     assert not canais[-1].pedidos and not d.botao_cancelar.isVisible()
     assert d.estado.text() == IAIndisponivel().mensagem
+
+
+def test_avaliacao_que_o_disco_recusou_aparece_e_avisa(abrir, canais, caplog):
+    """D-48: só a janela escreve no registro; o motivo volta com a avaliação e o usuário é avisado."""
+    d = abrir(quantas=1)
+    d.botao_avaliar.click()
+    with caplog.at_level("WARNING", logger="aeroraw"):
+        canais[-1].responder(FotoAvaliada(_avaliacao(7), "OSError: [Errno 28] disco cheio"), funcao="avaliar_e_guardar")
+    assert d.avaliacoes[0] is not None and d.tabela.item(0, 1).text() == "7,0"
+    assert "1 de 1 foto avaliada" in d.estado.text() and "não pôde ser guardada" in d.estado.text()
+    assert any("IMG_0.CR2 não guardada" in r.getMessage() and "Errno 28" in r.getMessage() for r in caplog.records)
 
 
 def test_cancelar_descarta_o_canal_e_o_que_chegar_depois(abrir, canais):
@@ -163,7 +175,7 @@ def test_cancelar_descarta_o_canal_e_o_que_chegar_depois(abrir, canais):
     _, _, ao_terminar = antigo.pedidos[0]
     d.botao_cancelar.click()
     assert antigo.parado and canais[-1] is not antigo and "Cancelado" in d.estado.text()
-    ao_terminar(_avaliacao(), None)
+    ao_terminar(FotoAvaliada(_avaliacao()), None)
     assert d.avaliacoes == [None, None] and not canais[-1].pedidos and d.botao_avaliar.isEnabled()
 
 
@@ -216,6 +228,7 @@ def test_comparar_mostra_o_texto_do_modelo_sem_interpretar(abrir, canais):
     canais[-1].responder("A <b>primeira</b> é melhor.", funcao="comparar_avaliacoes")
     assert d.comparacao.texto.text() == "A <b>primeira</b> é melhor."
     assert d.comparacao.texto.textFormat() == Qt.TextFormat.PlainText
+    assert d.comparacao.legenda.text() == "1. IMG_0.CR2: 8,0\n2. IMG_1.CR2: 5,0"  # os números do texto
     d.comparacao.accept()
 
 

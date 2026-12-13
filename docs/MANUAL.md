@@ -14,12 +14,12 @@ funciona sem internet e **nunca altera nem apaga as suas fotos originais**.
 Há duas formas. As duas dão no mesmo programa.
 
 **Com o instalador (recomendado)**
-1. Abra `AeroRAW-Converter-1.0.0-instalador.exe`.
+1. Abra `AeroRAW-Converter-1.1.0-instalador.exe`.
 2. Aceite a licença e clique em "Avançar" até o fim. Não é preciso ser administrador.
 3. Abra o AeroRAW pelo atalho da Área de Trabalho ou pelo menu Iniciar.
 
 **Sem instalar (versão portátil)**
-1. Clique com o botão direito em `AeroRAW-Converter-1.0.0-portatil.zip` e escolha "Extrair tudo".
+1. Clique com o botão direito em `AeroRAW-Converter-1.1.0-portatil.zip` e escolha "Extrair tudo".
 2. Entre na pasta "AeroRAW Converter" e abra `AeroRAW Converter.exe`.
 
 Mantenha o arquivo `.exe` junto das outras pastas: ele não funciona sozinho.
@@ -34,7 +34,7 @@ Se você baixou o arquivo do lugar oficial: clique em **"Mais informações"** e
 Para ter certeza de que o arquivo é o original, abra o PowerShell na pasta do arquivo e digite:
 
 ```
-Get-FileHash .\AeroRAW-Converter-1.0.0-instalador.exe
+Get-FileHash .\AeroRAW-Converter-1.1.0-instalador.exe
 ```
 
 O código que aparecer em "Hash" deve ser igual ao que está no arquivo `SHA256SUMS.txt`, publicado
@@ -107,7 +107,9 @@ em "Aplicativos de inicialização".
 Enquanto a janela da avaliação está aberta, não há conversão nem análise: assim não falta memória.
 
 **Privacidade.** A foto não sai do computador. O que vai para o programa de IA é uma cópia reduzida da prévia, sem os
-dados da câmera e sem o nome do arquivo. Modelos "na nuvem" do Ollama são recusados.
+dados da câmera e sem o nome do arquivo. "Comparar em texto" não manda imagem: manda os nomes dos arquivos e as notas
+já dadas (até 30 fotos), também só para o programa deste computador. Modelos "na nuvem" do Ollama são recusados.
+As avaliações ficam guardadas em `%LOCALAPPDATA%\AeroRAW\avaliacoes`.
 
 ## Depois de converter
 - **Destino**: abre a pasta onde o PNG foi salvo.

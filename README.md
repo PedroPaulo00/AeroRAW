@@ -1,11 +1,12 @@
 # AeroRAW Converter
 
-Conversor **gratuito e 100% offline** para Windows 10/11 que transforma fotografias Canon RAW
+Conversor **gratuito e offline** para Windows 10/11 que transforma fotografias Canon RAW
 (`.CR2`) em **PNG RGB de 16 bits por canal**, preservando o máximo de informação possível da
 revelação, com perfil de cor ICC incorporado, metadados EXIF e verificação automática de
 integridade.
 
-> **Versão 1.0.0.** Otimizado (22 MP em ~5,5 s num computador de 6 núcleos; ver
+> **Versão 1.1.0**, com triagem de fotos borradas e de olhos fechados e avaliação opcional por uma
+> IA do próprio computador. Otimizado (22 MP em ~5,5 s num computador de 6 núcleos; ver
 > `docs/PERFORMANCE_REPORT.md`) e auditado (fuzzing com CR2 danificados, cor de ponta a ponta,
 > segurança; ver `QUALITY_REPORT.md`).
 
@@ -46,6 +47,11 @@ Triagem (opcional, a partir da 1.1.0): "Analisar" aponta as fotos borradas e as 
 que rodam no próprio computador, e "Converter aprovadas" deixa essas de fora. A análise erra às vezes: confira
 antes de descartar (ver o [manual](docs/MANUAL.md)).
 
+Avaliação por IA (opcional, desligada, a partir da 1.1.0): "Avaliar" pede a um modelo de IA **deste computador**
+notas por critério, ponto forte, limitação e uma sugestão, e ordena as fotos pela nota. O AeroRAW não traz a IA:
+é preciso instalar o Ollama e um modelo que enxergue imagens (cerca de 5 GB no total; ver o manual). Sem placa de
+vídeo dedicada, cada foto leva de 2 a 3 minutos.
+
 Em janelas estreitas as opções ficam fechadas; o botão "Opções" as mostra no lugar da prévia.
 
 Tema escuro: botão "Escuro" na barra, ou Ctrl+T. O logo, no canto da barra de título, abre o menu (também F10)
@@ -70,11 +76,14 @@ escolha um destino com caminho mais curto.
 
 Privacidade: o programa não usa a internet, não inicia com o Windows e não lê o nome do computador.
 Os únicos programas que ele inicia são o próprio processo de conversão e o ExifTool (conferido com
-ganchos de auditoria do Python; ver `QUALITY_REPORT.md`, Etapa 9).
+ganchos de auditoria do Python; ver `QUALITY_REPORT.md`, Etapas 9 e 16). A triagem também roda sem rede.
+A única conexão possível é a da avaliação por IA, se você a ligar: só com um programa deste computador
+(`127.0.0.1`), levando uma cópia reduzida da prévia, sem os dados da câmera. Modelos "na nuvem" são recusados.
 
 ## Tecnologias
-Python 3.12 · rawpy/LibRaw · NumPy · codificador PNG próprio (zlib) · OpenCV (somente validação) ·
-PySide6 · ExifTool · perfis ICC Compact ICC Profiles (CC0). Justificativas em `DECISIONS.md`.
+Python 3.12 · rawpy/LibRaw · NumPy · codificador PNG próprio (zlib) · OpenCV (validação e triagem) ·
+PySide6 · ExifTool · perfis ICC Compact ICC Profiles (CC0) · YuNet e MediaPipe (triagem) · Ollama ou
+compatível (IA local, opcional, não incluído). Justificativas em `DECISIONS.md`.
 
 ## Ambiente de desenvolvimento
 Compilação, instalador e organização do código: [docs/TECNICO.md](docs/TECNICO.md).
@@ -89,6 +98,7 @@ python -m venv .venv
 .\.venv\Scripts\python -X utf8 tools\converter.py --destino PASTA --relatorio caminho\foto.CR2   # gera o PNG
 .\.venv\Scripts\python -X utf8 tools\comparar.py ANTIGO.png NOVO.png   # igualdade, PSNR e SSIM
 .\.venv\Scripts\python tools\benchmark.py --arquivos "EOS_350D*"
+.\.venv\Scripts\python -X utf8 tools\avaliar_ia.py --listar   # IA local: modelos; --modelo NOME foto.CR2 avalia
 .\.venv\Scripts\python -X utf8 tools\fuzz_cr2.py --saida %TEMP%\fuzz --quantidade 120   # CR2 danificados
 .\.venv\Scripts\python -X utf8 tools\montar_distribuicao.py   # instalador, ZIP e SHA-256 em dist\
 ```

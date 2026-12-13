@@ -39,7 +39,15 @@ from ..core.errors import ErroAeroRAW
 from ..ia import endereco
 from ..ia.prompt import CRITERIOS
 from ..ia.resultado import Avaliacao
-from ..jobs.avaliacao import OpcoesIA, avaliacoes_salvas, avaliar_foto, comparar_avaliacoes, listar_modelos
+from ..jobs.avaliacao import (
+    OpcoesIA,
+    FotoAvaliada,
+    avaliacoes_salvas,
+    avaliar_e_guardar,
+    comparar_avaliacoes,
+    listar_modelos,
+    ordem_da_comparacao,
+)
 from . import ia_na_tela as tela
 from .aero.pecas import ListaSuspensa, RotuloElidido
 from .auxiliares import JanelaAuxiliar
@@ -80,10 +88,15 @@ def _tabela(colunas: tuple[str, ...], nome: str) -> QTableWidget:
 
 
 class DialogoComparacaoIA(JanelaAuxiliar):
-    def __init__(self, texto: str, parent: QWidget | None = None) -> None:
+    def __init__(self, texto: str, fotos: list[tuple[str, Avaliacao]], parent: QWidget | None = None) -> None:
         super().__init__("Comparação das fotos", parent)
         self.cabecalho("avaliar", "Comparação das fotos", "Texto escrito pelo modelo a partir das avaliações. "
-                                                          "A ordem pela nota é a da tabela.")
+                                                          "Os números são os da lista abaixo, pela nota.")
+        # o modelo chama as fotos pelo número: sem esta legenda, "a foto 1" não diria qual é
+        self.legenda = _texto(fraco=True)
+        self.legenda.setText("\n".join(f"{n}. {nome}: {tela.nota_por_extenso(a.nota_geral)}"
+                                       for n, (nome, a) in enumerate(fotos, 1)))
+        self.corpo.addWidget(self.legenda)
         area = QScrollArea()
         area.setWidgetResizable(True)
         self.texto = _texto()
@@ -110,7 +123,7 @@ class DialogoIA(JanelaAuxiliar):
         self._fila: list[int] = []
         self._em_curso: str | None = None  # None, "salvas", "modelos", "avaliar" ou "comparar"
         self._foto = -1                    # a que está sendo avaliada
-        self._total = self._feitas = 0
+        self._total = self._feitas = self._nao_guardadas = 0
         self._inicio = 0.0
         self._pronto = False               # há um modelo utilizável
         self.comparacao: DialogoComparacaoIA | None = None
@@ -492,7 +505,7 @@ class DialogoIA(JanelaAuxiliar):
                 tela.previsao(len(fotos), self.medidos) + " Dá para cancelar; as já avaliadas ficam guardadas.",
                 "Avaliar"):
             return
-        self._fila, self._total, self._feitas = list(fotos), len(fotos), 0
+        self._fila, self._total, self._feitas, self._nao_guardadas = list(fotos), len(fotos), 0, 0
         for i in fotos:
             self.falhas[i] = ""
         self._relogio.start()
@@ -504,7 +517,7 @@ class DialogoIA(JanelaAuxiliar):
             return
         self._foto = self._fila.pop(0)
         self._inicio = time.monotonic()
-        self._enviar("avaliar", avaliar_foto, self.caminhos[self._foto], self.opcoes_ia(),
+        self._enviar("avaliar", avaliar_e_guardar, self.caminhos[self._foto], self.opcoes_ia(),
                      limite=LIMITE_AVALIACAO_S, ao_terminar=self._avaliou)
         self.barra.show()
         self.barra.setRange(0, self._total if self._total > 1 else 0)  # uma foto: sem fração conhecida
@@ -521,11 +534,14 @@ class DialogoIA(JanelaAuxiliar):
         elif self._em_curso == "comparar":
             self._informar(f"Comparando as fotos… {tela.duracao(time.monotonic() - self._inicio)}.")
 
-    def _avaliou(self, avaliacao: Avaliacao | None, erro: ErroAeroRAW | None) -> None:
+    def _avaliou(self, feita: FotoAvaliada | None, erro: ErroAeroRAW | None) -> None:
         i, self._em_curso = self._foto, None
         if erro is None:
-            self.avaliacoes[i] = avaliacao
+            self.avaliacoes[i] = feita.avaliacao
             self.medidos.append(time.monotonic() - self._inicio)
+            if feita.nao_guardada:  # o disco recusou o JSON: a avaliação vale, mas não reaparece depois (D-48)
+                self._nao_guardadas += 1
+                log.warning("Avaliação de %s não guardada: %s", Path(self.caminhos[i]).name, feita.nao_guardada)
         else:
             log.warning("Avaliação de %s: %s: %s", Path(self.caminhos[i]).name, erro.codigo, erro.detalhe)
             if erro.codigo in tela.ERROS_QUE_PARAM:
@@ -546,13 +562,19 @@ class DialogoIA(JanelaAuxiliar):
             return
         falhas = sum(bool(f) for f in self.falhas)
         texto = f"Pronto: {self._total - falhas} de {self._total} {'foto avaliada' if self._total == 1 else 'fotos avaliadas'}."
-        self._informar(texto, "aviso" if falhas else "ok")
+        if self._nao_guardadas:
+            texto += (" 1 avaliação não pôde ser guardada (disco cheio ou sem permissão): ela some ao fechar esta janela."
+                      if self._nao_guardadas == 1 else
+                      f" {self._nao_guardadas} avaliações não puderam ser guardadas (disco cheio ou sem permissão): "
+                      "elas somem ao fechar esta janela.")
+        self._informar(texto, "aviso" if falhas or self._nao_guardadas else "ok")
 
     def comparar(self) -> None:
         pares = [(Path(c).name, a) for c, a in zip(self.caminhos, self.avaliacoes) if a is not None]
         if len(pares) < 2 or not self._pronto or self._em_curso is not None:
             return
         self._inicio = time.monotonic()
+        self._comparadas = ordem_da_comparacao(pares)
         self._enviar("comparar", comparar_avaliacoes, pares, self.opcoes_ia(), limite=LIMITE_AVALIACAO_S,
                      ao_terminar=self._comparou)
         self.barra.setRange(0, 0)
@@ -570,7 +592,7 @@ class DialogoIA(JanelaAuxiliar):
             self._informar(erro.mensagem, "erro")
             return
         self._informar("Comparação pronta.", "ok")
-        self.comparacao = DialogoComparacaoIA(texto, self)
+        self.comparacao = DialogoComparacaoIA(texto, self._comparadas, self)
         self.comparacao.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.comparacao.finished.connect(lambda _: setattr(self, "comparacao", None))
         self.comparacao.open()

@@ -225,7 +225,7 @@ def _gancho_principal(evento, args):
 
 
 def test_interface_sem_rede_e_so_com_o_processo_de_trabalho(app, tmp_path):
-    """Processo principal (interface) durante lista + conversão + relatório: só cria processos de
+    """Processo principal (interface) durante lista, conversão, triagem e a janela da IA desligada: só cria processos de
     trabalho (o próprio Python) e nunca toca rede nem o registro do Windows."""
     from aeroraw.ui.janela import JanelaPrincipal
 
@@ -242,6 +242,16 @@ def test_interface_sem_rede_e_so_com_o_processo_de_trabalho(app, tmp_path):
         esperar(lambda: not j.leve.ocupado)
         j.converter()
         esperar(lambda: not j.ocupado, limite=600)
+        # Etapa 16: triagem (D-44) e a janela da IA desligada (D-47), que só lê o que está guardado
+        j.analisar()
+        esperar(lambda: not j.ocupado, limite=300)
+        assert j._com_triagem, "a análise precisa ter rodado"
+        j.lista.selectAll()
+        j.avaliar_com_ia()
+        dialogo = j.dialogo
+        assert dialogo is not None and not dialogo.ligada.isChecked()
+        esperar(lambda: dialogo._em_curso is None, limite=120)
+        dialogo.reject()
         j.encerrar()
     finally:
         _VIGIANDO.clear()
